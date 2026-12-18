@@ -445,13 +445,34 @@ em {
   width: 11px;
   height: 11px;
 }
-.badge.done {
+.badge.status-done {
   background: #d9f3ec;
   color: #006856;
 }
-.badge.wait {
+.badge.status-wait {
   background: #fff1d6;
   color: #946200;
+}
+.badge.status-working {
+  background: #d9f1f7;
+  color: #0b6478;
+  animation: badge-working-pulse 1.7s ease-in-out infinite;
+}
+@keyframes badge-working-pulse {
+  50% {
+    background: #c2e8f4;
+    box-shadow: 0 0 0 3px rgba(11, 100, 120, 0.12);
+  }
+}
+.badge.status-stalled {
+  background: #ffe4c2;
+  color: #9a4a00;
+  box-shadow: inset 0 0 0 1px rgba(154, 74, 0, 0.16);
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge.status-working {
+    animation: none;
+  }
 }
 .latency-badge {
   display: inline-flex;

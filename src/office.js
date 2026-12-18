@@ -116,14 +116,45 @@ function mentionSearchKeys(name) {
   }
   return keys.map(k => k.toLowerCase());
 }
-/* 문장 맨 앞 @별칭 을 표준 멘션(@뮤즈/@피클/@GPT/@Gemini/@all)으로 정규화한다. */
+/* 시작 또는 공백 뒤에 온 @별칭을 표준 멘션(@뮤즈/@피클/@GPT/@Gemini/@all)으로 바꾼다. 문장 안 여러 개 모두 처리. */
 function normalizeMentions(value) {
   const s = String(value || '');
-  const m = /^(\s*)@([^\s]+)\s+([\s\S]*)$/u.exec(s);
-  if (!m) return s;
-  const name = resolveTarget(m[2]);
-  if (!name) return s;
-  return m[1] + '@' + name + ' ' + m[3].replace(/^\s+/, '');
+  return s.replace(/(^|\s)@([^\s@]+)/gu, (all, lead, word) => {
+    const name = resolveTarget(word);
+    return name ? lead + '@' + name : all;
+  });
+}
+/* 문장 안 모든 멘션(별칭 포함)을 표준 대상 이름 배열로 뽑는다(중복 제거, 순서 유지). */
+function parseMentions(value) {
+  const s = String(value || '');
+  const out = [];
+  const re = /(^|\s)@([^\s@]+)/gu;
+  let m;
+  while ((m = re.exec(s))) {
+    const name = resolveTarget(m[2]);
+    if (name && !out.includes(name)) out.push(name);
+  }
+  return out;
+}
+/* '@대상'(또는 @all)들을 배지 대상 키 목록으로 펼친다. */
+function targetKeys(content) {
+  const out = [];
+  for (const name of parseMentions(content)) {
+    const list = name === 'all' ? BADGE_KEYS : [name];
+    for (const k of list) if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
+function appendMention(value, name) {
+  const s = String(value || '').replace(/\s+$/u, '');
+  return (s ? s + ' ' : '') + '@' + name + ' ';
+}
+function removeMention(value, name) {
+  const s = String(value || '').replace(/(^|\s)@([^\s@]+)/gu, (all, lead, word) => {
+    if (resolveTarget(word) !== name) return all;
+    return lead === '\n' ? '\n' : '';
+  });
+  return s.replace(/^[ \t]+/, '').replace(/[ \t]{2,}/g, ' ');
 }
 
 /* ---------- 업무 분담: 실시간 사용량 ---------- */
@@ -349,19 +380,29 @@ function mention(value) {
   return { name, prefix, body: match[2].trim() };
 }
 
+/* 멘션 토큰을 뺀 실제 본문 */
+function mentionBody(value) {
+  return String(value || '')
+    .replace(/(^|\s)@[^\s@]+/gu, ' ')
+    .trim();
+}
+
 function message(value, picked) {
-  const typed = mention(value);
-  if (typed && (!typed.name || !typed.body)) return '';
-  const target = typed ? typed.name : picked;
-  return normalizeMentions(
-    (target ? '@' + target + ' ' : '') + (typed ? typed.body : value.trim())
-  );
+  const raw = String(value || '');
+  const normalized = normalizeMentions(raw).trim();
+  if (!normalized) return '';
+  const lead = /^@([^\s@]+)/u.exec(normalized);
+  if (lead && !resolveTarget(lead[1])) return '';
+  const names = parseMentions(normalized);
+  if (names.length) {
+    return mentionBody(normalized) ? normalized : '';
+  }
+  if (!mentionBody(normalized)) return '';
+  return picked ? '@' + picked + ' ' + normalized : normalized;
 }
 
 function parseTarget(content) {
-  const m = /^@([^\s]+)/u.exec((content || '').trimStart());
-  if (!m) return null;
-  return resolveTarget(m[1]);
+  return parseMentions(content)[0] || null;
 }
 
 const BADGE_KEYS = ['뮤즈', '피클', 'GPT', 'Gemini'];
@@ -405,14 +446,170 @@ function latencyFor(m, rows) {
     : '⏱ ' + Math.floor(sec / 60) + '분 ' + Math.round(sec % 60) + '초';
 }
 
+/* 커넥터가 요청을 집어 갔는지(claim 시각) — Worker read 응답의 owner 요청 행에만 실린다. */
+const CLAIM_FIELD = { 피클: 'pickClaimedAt', GPT: 'pcClaimedAt', Gemini: 'gemClaimedAt' };
+const WAIT_EXPIRE_MS = 3600000;
+const WORKING_LIMIT_S = 120;
+const UNCLAIMED_STALL_S = 30;
+const MUSE_STALL_S = 90;
+
+function fmtMinSec(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  return Math.floor(s / 60) + '분 ' + (s % 60) + '초';
+}
+
+/* 요청 하나에 대한 AI별 상태: 완료 / 진행 중 / 대기 / 지연·미수신 / 만료(null). */
+function badgeState(key, at, claimedAt, reply, now) {
+  if (reply && typeof reply.at === 'number' && typeof at === 'number') {
+    const sec = Math.max(0, (reply.at - at) / 1000);
+    const took =
+      sec < 60
+        ? sec.toFixed(1) + '초'
+        : Math.floor(sec / 60) + '분 ' + Math.round(sec % 60) + '초';
+    return {
+      kind: 'done',
+      cls: 'status-done',
+      text: '완료 · ' + took,
+      title: '#' + reply.num + ' 답변 확인 · ' + took,
+    };
+  }
+  if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+  const nowMs = typeof now === 'number' ? now : Date.now();
+  if (nowMs - at >= WAIT_EXPIRE_MS) return null;
+  if (key === '뮤즈') {
+    const wait = Math.max(0, Math.floor((nowMs - at) / 1000));
+    if (wait >= MUSE_STALL_S)
+      return {
+        kind: 'stalled',
+        cls: 'status-stalled',
+        text: '⚠️ 지연 · ' + fmtMinSec(wait),
+        title: MUSE_STALL_S + '초 이상 답변 없음 (1분 주기 폴링)',
+      };
+    return {
+      kind: 'wait',
+      cls: 'status-wait',
+      text: '대기 · ' + wait + '초',
+      title: '아직 답변 없음',
+    };
+  }
+  if (typeof claimedAt === 'number' && Number.isFinite(claimedAt) && claimedAt > 0) {
+    const elapsed = Math.max(0, Math.floor((nowMs - claimedAt) / 1000));
+    if (elapsed < WORKING_LIMIT_S)
+      return {
+        kind: 'working',
+        cls: 'status-working',
+        text: '⏳ 진행 중 · ' + elapsed + '초',
+        title: 'AI가 요청을 받아 처리 중',
+      };
+    return {
+      kind: 'stalled',
+      cls: 'status-stalled',
+      text: '⚠️ 지연 · ' + fmtMinSec(elapsed),
+      title: '처리 중 ' + WORKING_LIMIT_S + '초 초과',
+    };
+  }
+  const wait = Math.max(0, Math.floor((nowMs - at) / 1000));
+  if (wait >= UNCLAIMED_STALL_S)
+    return {
+      kind: 'stalled',
+      cls: 'status-stalled',
+      text: '⚠️ 미수신 · ' + wait + '초',
+      title: UNCLAIMED_STALL_S + '초 이상 요청을 아무도 받지 않음',
+    };
+  return {
+    kind: 'wait',
+    cls: 'status-wait',
+    text: '대기 · ' + wait + '초',
+    title: '아직 답변 없음',
+  };
+}
+
 function badgesFor(m, rows) {
-  const t = parseTarget(m.content);
-  if (!t) return [];
-  const keys = t === 'all' ? BADGE_KEYS : BADGE_KEYS.filter(k => k === t);
-  return keys.map(key => {
+  const keys = targetKeys(m.content);
+  if (!keys.length) return [];
+  const now = Date.now();
+  const out = [];
+  for (const key of keys) {
     const r = findReply(rows, m, key);
-    return { label: key, done: !!r, num: r ? r.num : null };
-  });
+    const field = CLAIM_FIELD[key];
+    const rawClaim = field && typeof m[field] === 'number' ? m[field] : null;
+    const st = badgeState(key, m.at, rawClaim, r, now);
+    if (!st) continue;
+    out.push({
+      label: key,
+      key,
+      at: m.at,
+      claimedAt: rawClaim,
+      num: r ? r.num : null,
+      ...st,
+    });
+  }
+  return out;
+}
+
+/* 메시지에 멘션된 모든 AI 중 아직 응답·만료 전인(대기/진행/지연) 대상 */
+function pendingTargets(m, rows, now) {
+  const nowMs = typeof now === 'number' ? now : Date.now();
+  const out = [];
+  for (const key of targetKeys(m.content)) {
+    if (findReply(rows, m, key)) continue;
+    const field = CLAIM_FIELD[key];
+    const rawClaim = field && typeof m[field] === 'number' ? m[field] : null;
+    if (badgeState(key, m.at, rawClaim, null, nowMs)) out.push(key);
+  }
+  return out;
+}
+
+function hasPending(m, rows) {
+  return pendingTargets(m, rows).length > 0;
+}
+
+/* ---------- 대기/진행 배지 1초 카운터 (목록 재렌더·포커스/스크롤 건드림 없이 배지 글자만 갱신) ---------- */
+
+let badgeTimer = null;
+let liveBadges = [];
+
+function stopBadgeTimer() {
+  if (badgeTimer) clearInterval(badgeTimer);
+  badgeTimer = null;
+}
+
+function paintBadge(el, label, st) {
+  if (el.dataset.kind !== st.kind) {
+    el.dataset.kind = st.kind;
+    el.className = 'badge ' + st.cls;
+  }
+  el.textContent = (label ? label + ' ' : '') + st.text;
+  el.title = st.title;
+}
+
+function tickBadges() {
+  if (!state || !state.owner || document.hidden) return;
+  const now = Date.now();
+  const alive = [];
+  for (const b of liveBadges) {
+    if (!b.el.isConnected) continue;
+    const st = badgeState(b.key, b.at, b.claimedAt, null, now);
+    if (st) {
+      paintBadge(b.el, b.label, st);
+      alive.push(b);
+    } else {
+      const wrap = b.el.parentElement;
+      b.el.remove();
+      if (wrap && !wrap.childElementCount) wrap.remove();
+    }
+  }
+  liveBadges = alive;
+  if (!liveBadges.length) stopBadgeTimer();
+}
+
+function syncBadgeTimer() {
+  liveBadges = liveBadges.filter(b => b.el.isConnected);
+  if (liveBadges.length) {
+    if (!badgeTimer) badgeTimer = setInterval(tickBadges, 1000);
+  } else {
+    stopBadgeTimer();
+  }
 }
 
 function autoGrow() {
@@ -450,31 +647,39 @@ function updateComposer() {
     $('#send').disabled = busy || !message(input.value, target).trim();
     return;
   }
-  const typed = mention(input.value);
-  if (typed) selected = '';
-  const active = typed ? typed.name : selected;
+  const mentions = parseMentions(input.value);
+  if (mentions.length) selected = '';
   for (const b of $('#choices').children) {
-    const on = b.dataset.name === active;
+    const on = mentions.length
+      ? mentions.includes(b.dataset.name)
+      : b.dataset.name === selected;
     b.classList.toggle('chosen', on);
     b.setAttribute('aria-pressed', String(on));
     b.disabled = busy;
   }
-  updateHint(typed, active, true);
+  updateHint(mentions, selected, true);
   $('#send').disabled = busy || !message(input.value, selected).trim();
 }
 
-function updateHint(typed, active, owner) {
+function updateHint(mentions, active, owner) {
   const hint = $('#hint');
   if (owner) {
-    hint.textContent =
-      typed && !typed.name
-        ? '위에서 대상을 고르거나 @이름을 정확히 입력하세요.'
-        : active === 'all'
-          ? '@all · 뮤즈 · 피클 · GPT · Gemini에 함께 전달됩니다.'
-          : active
-            ? mentionLabel(active) + ' 선택됨 · 같은 버튼을 누르면 해제됩니다.'
-            : '일반 메시지 · 대상을 지정하려면 버튼을 누르거나 @이름을 입력하세요.';
-  } else if (typed && !typed.name) {
+    const names = mentions || [];
+    const lead = /^@([^\s]*)/u.exec(input.value.trimStart());
+    if (lead && !resolveTarget(lead[1]))
+      hint.textContent = '위에서 대상을 고르거나 @이름을 정확히 입력하세요.';
+    else if (names.includes('all'))
+      hint.textContent = '@all · 뮤즈 · 피클 · GPT · Gemini에 함께 전달됩니다.';
+    else if (names.length)
+      hint.textContent =
+        names.map(mentionLabel).join(' · ') +
+        ' 선택됨 · 버튼이나 @이름으로 추가·해제할 수 있습니다.';
+    else if (active)
+      hint.textContent = mentionLabel(active) + ' 선택됨 · 같은 버튼을 누르면 해제됩니다.';
+    else
+      hint.textContent =
+        '일반 메시지 · 대상을 지정하려면 버튼을 누르거나 @이름을 입력하세요. (@피클 @GPT 처럼 여러 명 가능)';
+  } else if (mentions && !mentions.name) {
     hint.textContent = '위에서 대상을 고르거나 @이름을 정확히 입력하세요.';
   } else if (state.agent) {
     hint.textContent = displayName(state.agent) + ' 전용 · 발급 이후 개별 요청만 표시됩니다.';
@@ -503,11 +708,15 @@ function choices() {
     b.onclick = () => {
       if (busy) return;
       if (state.owner) {
-        const typed = mention(input.value);
-        if (typed) {
-          input.value = (typed.name === n ? '' : '@' + n + ' ') + typed.body;
-          selected = '';
-        } else selected = selected === n ? '' : n;
+        const mentioned = parseMentions(input.value).includes(n);
+        input.value = mentioned
+          ? removeMention(input.value, n)
+          : appendMention(input.value, n);
+        selected = '';
+        const end = input.value.length;
+        try {
+          input.setSelectionRange(end, end);
+        } catch {}
         updateComposer();
         updateMenuFromInput();
       } else {
@@ -541,6 +750,8 @@ function render() {
   const prevHeight = feed.scrollHeight;
   const prevTop = feed.scrollTop;
   feed.replaceChildren();
+  liveBadges = [];
+  stopBadgeTimer();
   if (!rows.length) {
     feed.innerHTML =
       '<article><div><i data-lucide="messages-square"></i></div><h2>첫 대화를 시작하세요</h2><p>협동업무실 · AI 협업 시범실</p></article>';
@@ -629,10 +840,22 @@ function render() {
         wrap.className = 'badges';
         for (const b of bs) {
           const span = document.createElement('span');
-          span.className = 'badge ' + (b.done ? 'done' : 'wait');
-          span.title = b.done ? '#' + b.num + ' 답변 확인' : '아직 답변 없음';
-          if (b.done) span.insertAdjacentHTML('beforeend', icon('check'));
-          span.append((b.label ? b.label + ' ' : '') + (b.done ? '완료' : '대기'));
+          span.className = 'badge ' + b.cls;
+          span.title = b.title;
+          if (b.kind === 'done') {
+            span.dataset.kind = b.kind;
+            span.insertAdjacentHTML('beforeend', icon('check'));
+          } else {
+            span.dataset.kind = b.kind;
+            liveBadges.push({
+              el: span,
+              key: b.key,
+              label: b.label,
+              at: b.at,
+              claimedAt: b.claimedAt,
+            });
+          }
+          span.append((b.label ? b.label + ' ' : '') + b.text);
           wrap.append(span);
         }
         meta.append(wrap);
@@ -655,6 +878,7 @@ function render() {
     feed.scrollTop = prevTop;
   }
   forceBottom = false;
+  syncBadgeTimer();
 }
 
 function touchSync() {
@@ -761,6 +985,8 @@ function disconnect() {
   $('#mentionBtn').hidden = true;
   $('#choices').replaceChildren();
   feed.replaceChildren();
+  liveBadges = [];
+  stopBadgeTimer();
   renderTeam();
   closeMenu();
 }
@@ -780,6 +1006,8 @@ function clearSavedKey(deadPair) {
 
 function showRecoveryCard() {
   feed.replaceChildren();
+  liveBadges = [];
+  stopBadgeTimer();
   const art = document.createElement('article');
   art.className = 'recovery';
   art.innerHTML =
@@ -813,6 +1041,8 @@ async function createRoom() {
   $('#choices').replaceChildren();
   closeMenu();
   feed.replaceChildren();
+  liveBadges = [];
+  stopBadgeTimer();
   fresh = true;
   explicitHash = false;
   id = token();
@@ -1052,17 +1282,26 @@ function closeMenu() {
   if (mb) mb.setAttribute('aria-expanded', 'false');
 }
 
+function mentionQueryAtCaret() {
+  const v = input.value;
+  const caret =
+    typeof input.selectionStart === 'number' ? input.selectionStart : v.length;
+  const before = v.slice(0, caret);
+  const m = /(?:^|\s)@([^\s@]*)$/u.exec(before);
+  if (!m) return null;
+  return { query: m[1], at: caret - m[1].length - 1, end: caret };
+}
+
 function updateMenuFromInput() {
   if (!state || !state.owner) {
     closeMenu();
     return;
   }
-  const v = input.value;
-  const m = /^@([^\s]*)$/u.exec(v);
-  if (m) {
+  const cur = mentionQueryAtCaret();
+  if (cur) {
     menuForced = false;
     menuIndex = 0;
-    openMenu(m[1]);
+    openMenu(cur.query);
   } else if (menuForced) {
     menuIndex = 0;
     openMenu('');
@@ -1079,17 +1318,32 @@ function moveMenu(d) {
 
 function applyMention(name) {
   const v = input.value;
-  const m = /^@([^\s]*)\s*([\s\S]*)$/u.exec(v);
-  const rest = m ? m[2] || '' : v.trimStart();
-  input.value = '@' + name + ' ' + rest;
-  const caret = name.length + 2;
+  const caret =
+    typeof input.selectionStart === 'number' ? input.selectionStart : v.length;
+  const before = v.slice(0, caret);
+  const after = v.slice(caret);
+  const m = /(?:^|\s)@([^\s@]*)$/u.exec(before);
+  const token = '@' + name + ' ';
+  let next;
+  let nextCaret;
+  if (m) {
+    const at = caret - m[1].length - 1;
+    next = before.slice(0, at) + token + after;
+    nextCaret = at + token.length;
+  } else {
+    const needSpace = before.length > 0 && !/\s$/.test(before);
+    const insert = (needSpace ? ' ' : '') + token;
+    next = before + insert + after;
+    nextCaret = before.length + insert.length;
+  }
+  input.value = next;
   selected = '';
   closeMenu();
   autoGrow();
   updateComposer();
   try {
     input.focus({ preventScroll: true });
-    input.setSelectionRange(caret, caret);
+    input.setSelectionRange(nextCaret, nextCaret);
   } catch {}
   keepFocus();
 }
