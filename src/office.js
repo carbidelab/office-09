@@ -163,6 +163,21 @@ function findReply(rows, num, whos) {
   return null;
 }
 
+function latencyFor(m, rows) {
+  if (!m || m.who === '대표') return '';
+  const content = typeof m.content === 'string' ? m.content : '';
+  const mt = /^\s*(?:@\S+\s+)?#(\d+)(?=\s|$)/u.exec(content);
+  if (!mt) return '';
+  const num = Number(mt[1]);
+  const q = rows.find(r => r.num === num && r.who === '대표');
+  if (!q || typeof q.at !== 'number' || typeof m.at !== 'number') return '';
+  if (m.at < q.at) return '';
+  const sec = (m.at - q.at) / 1000;
+  return sec < 60
+    ? '⏱ ' + sec.toFixed(1) + '초'
+    : '⏱ ' + Math.floor(sec / 60) + '분 ' + Math.round(sec % 60) + '초';
+}
+
 function badgesFor(m, rows) {
   const t = parseTarget(m.content);
   if (!t) return [];
@@ -381,6 +396,13 @@ function render() {
         minute: '2-digit',
       });
     meta.append(strong, time);
+    const latency = latencyFor(m, rows);
+    if (latency) {
+      const lb = document.createElement('span');
+      lb.className = 'latency-badge';
+      lb.textContent = latency;
+      meta.append(lb);
+    }
     if (state.owner && m.who === '대표') {
       const bs = badgesFor(m, rows);
       if (bs.length) {
