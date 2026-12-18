@@ -470,10 +470,6 @@ form {
   font-size: 14px;
   font-weight: 600;
 }
-.mention-item:hover {
-  background: #f2f8f6;
-  filter: none;
-}
 .mention-item.active {
   background: #e6f5f1;
   filter: none;
