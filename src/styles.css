@@ -439,8 +439,8 @@ em {
 }
 dialog.lightbox {
   padding: 10px;
-  width: auto;
-  max-width: 92vw;
+  width: fit-content;
+  max-width: min(92vw, 1200px);
   max-height: 92vh;
   background: #0b1821;
   border-radius: 16px;
