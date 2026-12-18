@@ -14,6 +14,8 @@ const ICONS = {
   'at-sign':
     '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  image:
+    '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
 };
 
 function icon(name, cls) {
@@ -367,6 +369,7 @@ let menuOpen = false;
 let menuForced = false;
 let menuIndex = 0;
 let menuChoices = [];
+let pendingImage = null;
 
 const notice = t => {
   $('#notice').textContent = t || '';
@@ -387,17 +390,18 @@ function mentionBody(value) {
     .trim();
 }
 
-function message(value, picked) {
+function message(value, picked, withImage) {
   const raw = String(value || '');
   const normalized = normalizeMentions(raw).trim();
-  if (!normalized) return '';
   const lead = /^@([^\s@]+)/u.exec(normalized);
   if (lead && !resolveTarget(lead[1])) return '';
+  if (!normalized) return withImage ? (picked ? '@' + picked : '📷') : '';
   const names = parseMentions(normalized);
   if (names.length) {
-    return mentionBody(normalized) ? normalized : '';
+    if (mentionBody(normalized)) return normalized;
+    return withImage ? normalized : '';
   }
-  if (!mentionBody(normalized)) return '';
+  if (!mentionBody(normalized)) return withImage ? (picked ? '@' + picked : '📷') : '';
   return picked ? '@' + picked + ' ' + normalized : normalized;
 }
 
@@ -658,7 +662,9 @@ function updateComposer() {
     b.disabled = busy;
   }
   updateHint(mentions, selected, true);
-  $('#send').disabled = busy || !message(input.value, selected).trim();
+  $('#send').disabled = busy || !message(input.value, selected, !!pendingImage).trim();
+  const ab = $('#attachBtn');
+  if (ab) ab.disabled = busy;
 }
 
 function updateHint(mentions, active, owner) {
@@ -735,6 +741,8 @@ function choices() {
   });
   $('#invite').hidden = !state.owner;
   $('#mentionBtn').hidden = !state.owner;
+  const ab = $('#attachBtn');
+  if (ab) ab.hidden = !state.owner;
   if (state.owner) {
     input.placeholder = '메시지 또는 @이름 입력';
     updateComposer();
@@ -863,7 +871,20 @@ function render() {
     }
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
-    bubble.textContent = m.content;
+    const caption = typeof m.content === 'string' ? m.content : '';
+    const hideCaption = !!m.image && caption === '📷';
+    if (caption && !hideCaption) bubble.textContent = caption;
+    if (m.image) {
+      const img = document.createElement('img');
+      img.className = 'msg-img';
+      img.src = m.image;
+      img.alt = '첨부 사진';
+      img.loading = 'lazy';
+      img.title = '클릭해서 크게 보기';
+      if (bubble.textContent) img.classList.add('has-caption');
+      img.onclick = () => openLightbox(m.image);
+      bubble.append(img);
+    }
     box.append(meta, bubble);
     row.append(em, box);
     frag.append(row);
@@ -901,6 +922,8 @@ function applyState(data) {
     } else {
       $('#invite').hidden = true;
       $('#mentionBtn').hidden = true;
+      const ab = $('#attachBtn');
+      if (ab) ab.hidden = true;
     }
     renderTeam();
     if (first) {
@@ -987,6 +1010,9 @@ function disconnect() {
   feed.replaceChildren();
   liveBadges = [];
   stopBadgeTimer();
+  pendingImage = null;
+  renderAttachPreview();
+  $('#attachBtn').hidden = true;
   renderTeam();
   closeMenu();
 }
@@ -1043,6 +1069,8 @@ async function createRoom() {
   feed.replaceChildren();
   liveBadges = [];
   stopBadgeTimer();
+  pendingImage = null;
+  renderAttachPreview();
   fresh = true;
   explicitHash = false;
   id = token();
@@ -1153,21 +1181,27 @@ async function poll() {
 async function submit() {
   if (!state || busy) return;
   if (menuOpen) closeMenu();
-  const content = normalizeMentions(message(input.value, selected));
+  const content = normalizeMentions(message(input.value, selected, !!pendingImage));
   if (!content.trim()) {
     updateComposer();
     return;
   }
   const who = state.owner ? '대표' : state.agent ? state.agent : selected || '뮤즈';
+  const payload = { mid: token(), who, content };
+  if (pendingImage) payload.image = pendingImage;
   busy = true;
   forceBottom = true;
   updateComposer();
-  const res = await action('send', { mid: token(), who, content });
+  const res = await action('send', payload);
   busy = false;
   if (res.ok) {
     notice('');
     input.value = '';
     if (state.owner) selected = '';
+    if (pendingImage) {
+      pendingImage = null;
+      renderAttachPreview();
+    }
     autoGrow();
     closeMenu();
     updateComposer();
@@ -1183,6 +1217,130 @@ async function submit() {
       updateComposer();
       keepFocus();
     }
+  }
+}
+
+/* ---------- 이미지 첨부 (owner) ---------- */
+
+const IMG_MAX_SIDE = 960;
+const IMG_Q_FIRST = 0.72;
+const IMG_Q_RETRY = 0.55;
+const IMG_SOFT_LIMIT = 125000;
+const IMG_HARD_LIMIT = 135000;
+const IMG_API_LIMIT = 140000;
+
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('이미지를 읽지 못했습니다.'));
+    };
+    img.src = url;
+  });
+}
+
+async function compressImage(file) {
+  const img = await loadImageFile(file);
+  const w0 = img.naturalWidth || img.width;
+  const h0 = img.naturalHeight || img.height;
+  if (!w0 || !h0) throw new Error('빈 이미지');
+  const scale = Math.min(1, IMG_MAX_SIDE / Math.max(w0, h0));
+  let w = Math.max(1, Math.round(w0 * scale));
+  let h = Math.max(1, Math.round(h0 * scale));
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('캔버스 미지원');
+  const draw = () => {
+    canvas.width = w;
+    canvas.height = h;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+  };
+  draw();
+  let dataUrl = canvas.toDataURL('image/jpeg', IMG_Q_FIRST);
+  if (dataUrl.length > IMG_SOFT_LIMIT) {
+    dataUrl = canvas.toDataURL('image/jpeg', IMG_Q_RETRY);
+  }
+  let tries = 0;
+  while (dataUrl.length > IMG_HARD_LIMIT && tries < 4) {
+    w = Math.max(1, Math.round(w * 0.8));
+    h = Math.max(1, Math.round(h * 0.8));
+    draw();
+    dataUrl = canvas.toDataURL('image/jpeg', IMG_Q_RETRY);
+    tries++;
+  }
+  if (dataUrl.length > IMG_API_LIMIT) throw new Error('이미지 용량이 큽니다.');
+  return dataUrl;
+}
+
+function renderAttachPreview() {
+  const box = $('#attachPreview');
+  if (!box) return;
+  box.replaceChildren();
+  if (!pendingImage) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const img = document.createElement('img');
+  img.className = 'attach-thumb';
+  img.src = pendingImage;
+  img.alt = '첨부 이미지 미리보기';
+  const meta = document.createElement('span');
+  meta.className = 'attach-meta';
+  meta.textContent =
+    '사진 첨부 · ' + Math.max(1, Math.round(pendingImage.length / 1024)) + 'KB';
+  const rm = document.createElement('button');
+  rm.type = 'button';
+  rm.className = 'attach-remove';
+  rm.setAttribute('aria-label', '첨부 이미지 제거');
+  rm.title = '첨부 이미지 제거';
+  rm.textContent = '×';
+  rm.onmousedown = e => e.preventDefault();
+  rm.onclick = () => {
+    setPendingImage(null);
+    keepFocus(true);
+  };
+  box.append(img, meta, rm);
+}
+
+function setPendingImage(dataUrl) {
+  pendingImage = dataUrl || null;
+  renderAttachPreview();
+  updateComposer();
+}
+
+async function handleImageFile(file) {
+  if (!state || !state.owner) return;
+  if (!file || !/^image\//.test(file.type || '')) {
+    notice('이미지 파일만 첨부할 수 있습니다.');
+    return;
+  }
+  try {
+    const dataUrl = await compressImage(file);
+    if (!state || !state.owner) return;
+    setPendingImage(dataUrl);
+  } catch {
+    notice('이미지를 첨부하지 못했습니다. 다른 이미지를 시도해 주세요.');
+  }
+}
+
+function openLightbox(src) {
+  const box = $('#lightbox');
+  const img = $('#lightboxImg');
+  if (!box || !img) return;
+  img.src = src;
+  if (typeof box.showModal === 'function') {
+    if (!box.open) box.showModal();
+  } else {
+    window.open(src, '_blank', 'noopener');
   }
 }
 
@@ -1595,6 +1753,72 @@ function mount() {
     e.preventDefault();
     submit();
   });
+
+  const attachBtn = $('#attachBtn');
+  const imageFile = $('#imageFile');
+  const composer = $('form');
+  if (attachBtn && imageFile) {
+    attachBtn.onmousedown = e => e.preventDefault();
+    attachBtn.onclick = () => {
+      if (!state || !state.owner || busy) return;
+      imageFile.click();
+    };
+    imageFile.addEventListener('change', () => {
+      const file = imageFile.files && imageFile.files[0];
+      imageFile.value = '';
+      if (file) handleImageFile(file);
+    });
+  }
+  input.addEventListener('paste', e => {
+    if (!state || !state.owner) return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    let file = null;
+    for (const it of items) {
+      if (it.kind === 'file' && /^image\//.test(it.type || '')) {
+        file = it.getAsFile();
+        if (file) break;
+      }
+    }
+    if (!file) return;
+    e.preventDefault();
+    handleImageFile(file);
+  });
+  if (composer) {
+    const hasFiles = e =>
+      !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    ['dragenter', 'dragover'].forEach(ev =>
+      composer.addEventListener(ev, e => {
+        if (!state || !state.owner || !hasFiles(e)) return;
+        e.preventDefault();
+        composer.classList.add('dragover');
+      })
+    );
+    composer.addEventListener('dragleave', e => {
+      if (e.relatedTarget && composer.contains(e.relatedTarget)) return;
+      composer.classList.remove('dragover');
+    });
+    composer.addEventListener('drop', e => {
+      composer.classList.remove('dragover');
+      if (!state || !state.owner || !e.dataTransfer) return;
+      const files = e.dataTransfer.files;
+      if (!files || !files.length) return;
+      e.preventDefault();
+      const file = Array.from(files).find(f => /^image\//.test(f.type || ''));
+      if (file) handleImageFile(file);
+      else notice('이미지 파일만 첨부할 수 있습니다.');
+    });
+  }
+  const hasDragFiles = e =>
+    !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  window.addEventListener('dragover', e => {
+    if (hasDragFiles(e)) e.preventDefault();
+  });
+  window.addEventListener('drop', e => {
+    if (hasDragFiles(e)) e.preventDefault();
+  });
+  const lightbox = $('#lightbox');
+  if (lightbox) lightbox.addEventListener('click', () => lightbox.close());
 
   input.addEventListener('input', () => {
     autoGrow();

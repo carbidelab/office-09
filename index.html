@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#192f39" />
+    <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
     <link rel="stylesheet" href="./src/styles.css?v=20261218l" />
   </head>
@@ -44,8 +45,13 @@
               </button>
               <div id="choices"></div>
             </div>
+            <div id="attachPreview" class="attach-preview" hidden></div>
             <div class="input">
               <div id="mentionMenu" class="mention-menu" role="listbox" aria-label="멘션 대상" hidden></div>
+              <button id="attachBtn" type="button" aria-label="이미지 첨부" title="이미지 첨부" hidden>
+                <i data-lucide="image"></i>
+              </button>
+              <input id="imageFile" type="file" accept="image/*" hidden />
               <textarea
                 rows="2"
                 maxlength="1000"
@@ -108,6 +114,9 @@
           aria-label="복사할 내용"
         ></textarea>
         <p id="result"></p>
+      </dialog>
+      <dialog id="lightbox" class="lightbox" aria-label="첨부 이미지 크게 보기">
+        <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
     <script type="module" src="./src/office.js?v=20261218l"></script>
