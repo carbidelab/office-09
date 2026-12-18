@@ -551,7 +551,7 @@ async function poll() {
     failCount++;
     live = false;
     $('#sync').textContent = '재연결 중…';
-    if (failCount >= 2 && !netNotice) {
+    if (failCount >= 5 && !netNotice) {
       netNotice = true;
       notice('연결이 불안정합니다. 자동으로 다시 시도 중입니다.');
     }
