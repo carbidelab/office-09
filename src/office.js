@@ -80,13 +80,45 @@ const AVATAR = {
 const displayName = n => DISPLAY[n] || n || '';
 const avatar = n => AVATAR[n] || (n || '?')[0];
 const mentionLabel = n => '@' + displayName(n);
+/* 멘션 별칭 — 별칭/표시 이름을 표준 멘션(@뮤즈/@피클/@GPT/@Gemini)으로 해석한다. */
+const MENTION_ALIASES = {
+  덩곰쿤: '뮤즈',
+  뮤즈: '뮤즈',
+  두둥: '피클',
+  피클: '피클',
+  두둥2: 'GPT',
+  지피티: 'GPT',
+  gpt: 'GPT',
+  두둥3: 'Gemini',
+  제미나이: 'Gemini',
+  gemini: 'Gemini',
+  all: 'all',
+};
 function resolveTarget(piece) {
-  const p = (piece || '').toLowerCase();
+  const p = (piece || '').trim().toLowerCase();
+  if (!p) return null;
+  if (MENTION_ALIASES[p]) return MENTION_ALIASES[p];
   return (
     targetNames.find(
       n => n.toLowerCase() === p || displayName(n).toLowerCase() === p
     ) || null
   );
+}
+function mentionSearchKeys(name) {
+  const keys = [name, displayName(name)];
+  for (const [alias, target] of Object.entries(MENTION_ALIASES)) {
+    if (target === name) keys.push(alias);
+  }
+  return keys.map(k => k.toLowerCase());
+}
+/* 문장 맨 앞 @별칭 을 표준 멘션(@뮤즈/@피클/@GPT/@Gemini/@all)으로 정규화한다. */
+function normalizeMentions(value) {
+  const s = String(value || '');
+  const m = /^(\s*)@([^\s]+)\s+([\s\S]*)$/u.exec(s);
+  if (!m) return s;
+  const name = resolveTarget(m[2]);
+  if (!name) return s;
+  return m[1] + '@' + name + ' ' + m[3].replace(/^\s+/, '');
 }
 
 /* ---------- 업무 분담: 실시간 사용량 ---------- */
@@ -313,7 +345,9 @@ function message(value, picked) {
   const typed = mention(value);
   if (typed && (!typed.name || !typed.body)) return '';
   const target = typed ? typed.name : picked;
-  return (target ? '@' + target + ' ' : '') + (typed ? typed.body : value.trim());
+  return normalizeMentions(
+    (target ? '@' + target + ' ' : '') + (typed ? typed.body : value.trim())
+  );
 }
 
 function parseTarget(content) {
@@ -322,16 +356,28 @@ function parseTarget(content) {
   return resolveTarget(m[1]);
 }
 
-function findReply(rows, num, whos) {
+const BADGE_KEYS = ['뮤즈', '피클', 'GPT', 'Gemini'];
+
+function replyMatchesNum(content, num) {
+  const m = /^\s*(?:@\S+\s+)?#(\d+)(?=\s|$)/u.exec(content || '');
+  return !!m && Number(m[1]) === num;
+}
+
+const DONE_CHECK = {
+  뮤즈: (r, job) => r.who === '뮤즈' && replyMatchesNum(r.content, job.num),
+  피클: (r, job) => r.who === '피클' && replyMatchesNum(r.content, job.num),
+  GPT: (r, job) =>
+    (r.who === 'GPT' || r.who === 'Codex') &&
+    (r.pcReply === job.mid || replyMatchesNum(r.content, job.num)),
+  Gemini: (r, job) => r.who === 'Gemini' && replyMatchesNum(r.content, job.num),
+};
+
+function findReply(rows, job, key) {
+  const test = DONE_CHECK[key];
+  if (!test) return null;
   for (const r of rows) {
-    if (
-      r.who !== '대표' &&
-      r.num > num &&
-      whos.includes(r.who) &&
-      typeof r.content === 'string' &&
-      r.content.startsWith('#' + num + ' ')
-    )
-      return r;
+    if (!r || typeof r.num !== 'number' || r.num <= job.num) continue;
+    if (test(r, job)) return r;
   }
   return null;
 }
@@ -354,18 +400,10 @@ function latencyFor(m, rows) {
 function badgesFor(m, rows) {
   const t = parseTarget(m.content);
   if (!t) return [];
-  let list;
-  if (t === 'all')
-    list = [
-      { label: displayName('GPT'), who: ['Codex', 'PC', 'GPT'] },
-      { label: displayName('피클'), who: ['피클'] },
-    ];
-  else if (t === '뮤즈') list = [{ label: null, who: ['뮤즈', 'GPT'] }];
-  else if (t === 'GPT') list = [{ label: null, who: ['Codex', 'PC', 'GPT'] }];
-  else list = [{ label: null, who: [t] }];
-  return list.map(x => {
-    const r = findReply(rows, m.num, x.who);
-    return { label: x.label, done: !!r, num: r ? r.num : null };
+  const keys = t === 'all' ? BADGE_KEYS : BADGE_KEYS.filter(k => k === t);
+  return keys.map(key => {
+    const r = findReply(rows, m, key);
+    return { label: key, done: !!r, num: r ? r.num : null };
   });
 }
 
@@ -877,7 +915,7 @@ async function poll() {
 async function submit() {
   if (!state || busy) return;
   if (menuOpen) closeMenu();
-  const content = message(input.value, selected);
+  const content = normalizeMentions(message(input.value, selected));
   if (!content.trim()) {
     updateComposer();
     return;
@@ -964,12 +1002,20 @@ function openMenu(query) {
     return;
   }
   const q = (query || '').toLowerCase();
-  const items = targetNames.filter(
-    n =>
-      !q ||
-      n.toLowerCase().startsWith(q) ||
-      displayName(n).toLowerCase().startsWith(q)
-  );
+  const scored = targetNames
+    .map((n, i) => {
+      if (!q) return { n, i, score: 0 };
+      const keys = mentionSearchKeys(n);
+      const score = keys.some(k => k === q)
+        ? 0
+        : keys.some(k => k.startsWith(q))
+          ? 1
+          : -1;
+      return { n, i, score };
+    })
+    .filter(x => x.score >= 0)
+    .sort((a, b) => a.score - b.score || a.i - b.i);
+  const items = scored.map(x => x.n);
   menuChoices = items.map(n => ({
     name: n,
     role:
