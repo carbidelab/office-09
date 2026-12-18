@@ -570,9 +570,11 @@ function renderMenu(query) {
     b.append(em, label, role);
     b.onmousedown = e => e.preventDefault();
     b.onclick = () => applyMention(it.name);
-    b.onmouseenter = () => {
-      menuIndex = idx;
-      markMenu();
+    b.onmousemove = () => {
+      if (menuIndex !== idx) {
+        menuIndex = idx;
+        markMenu();
+      }
     };
     box.append(b);
   });

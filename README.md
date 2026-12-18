@@ -1,6 +1,6 @@
 # OFFICE-08 · 업무 대화방 (GitHub Pages 버전)
 
-- 배포 주소: https://carbidelab.github.io/office-08/
+- 배포 주소: https://carbidelab.github.io/office-09/ (리포지토리 `carbidelab/office-09`, 앱 이름 OFFICE-08/09)
 - 백엔드: `https://api-v2.appdeploy.ai/app/office-08-3gmoeu/api/office` (기존 API 그대로 사용, CORS `https://carbidelab.github.io` 허용)
 - 기존 방 이어쓰기: 기존 대표 링크 끝의 `#id.key`를 새 주소 뒤에 붙여 한 번 열면 `localStorage`에 저장되고, 다음부터는 주소만 열면 바로 열립니다.
 
