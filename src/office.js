@@ -83,20 +83,183 @@ function resolveTarget(piece) {
   );
 }
 
-$('#team').innerHTML = names
-  .map(
-    (n, i) =>
-      '<div><em class="c' +
-      i +
-      '">' +
-      avatar(n) +
-      '</em>' +
-      displayName(n) +
-      '<span>' +
-      roles[i] +
-      '</span></div>'
-  )
-  .join('');
+/* ---------- 업무 분담: 실시간 사용량 ---------- */
+
+const USAGE_URL = 'http://127.0.0.1:8765/usage.json';
+const USAGE_INTERVAL = 30000;
+const USAGE_ROWS = [
+  { key: '뮤즈', label: displayName('뮤즈'), field: 'muse', role: roles[names.indexOf('뮤즈')] },
+  { key: '피클', label: displayName('피클'), role: roles[names.indexOf('피클')] },
+  {
+    key: 'GPT',
+    label: displayName('GPT'),
+    fields: ['codex', 'chatgpt'],
+    role: roles[names.indexOf('GPT')],
+  },
+  { key: 'Gemini', label: displayName('Gemini'), field: 'gemini', role: roles[names.indexOf('Gemini')] },
+];
+let usage = null;
+let usageTimer = null;
+
+function usageColor(p) {
+  return p >= 50 ? '#15936a' : p >= 20 ? '#d97706' : '#dc2626';
+}
+
+function usagePercent(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const v = Number(entry.remaining_percent);
+  if (!Number.isFinite(v)) return null;
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+function usageShortTime(value, prefix) {
+  if (value == null || value === '') return '';
+  let ms = value;
+  if (typeof ms === 'number' && ms < 1e12) ms = ms * 1000;
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return prefix + ' ' + (sameDay ? '' : d.getMonth() + 1 + '/' + d.getDate() + ' ') + hh + ':' + mm;
+}
+
+function todayPickleCount() {
+  if (!state || !Array.isArray(state.rows)) return null;
+  const now = new Date();
+  let n = 0;
+  for (const r of state.rows) {
+    if (!r || r.who !== '피클' || typeof r.at !== 'number') continue;
+    const d = new Date(r.at);
+    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) n++;
+  }
+  return n;
+}
+
+function usageCard(row) {
+  const card = document.createElement('div');
+  card.className = 'usage-row';
+  card.title = row.role;
+  const top = document.createElement('div');
+  top.className = 'usage-top';
+  const dot = document.createElement('i');
+  dot.className = 'usage-dot';
+  const name = document.createElement('span');
+  name.className = 'usage-name';
+  name.textContent = row.label;
+  const val = document.createElement('b');
+  val.className = 'usage-pct';
+
+  if (row.key === '피클') {
+    card.classList.add('pickle');
+    card.title = row.role + ' · 실시간 사용량 API 미제공, 방 안의 오늘 응답 건수 기준(추정)';
+    dot.classList.add('live');
+    val.textContent = '실시간';
+    val.style.color = '#15936a';
+    const meta = document.createElement('div');
+    meta.className = 'usage-meta';
+    const count = todayPickleCount();
+    meta.textContent = count == null ? '방 연결 시 응답 집계' : '오늘 응답 ' + count + '건(추정)';
+    top.append(dot, name, val);
+    card.append(top, meta);
+    return card;
+  }
+
+  let entry = null;
+  let pct = null;
+  const data = usage && typeof usage === 'object' ? usage : null;
+  if (row.fields) {
+    for (const f of row.fields) {
+      const e = data && data[f];
+      const p = usagePercent(e);
+      if (p !== null) {
+        entry = e;
+        pct = p;
+        break;
+      }
+    }
+  } else if (data) {
+    entry = data[row.field];
+    pct = usagePercent(entry);
+  }
+
+  const color = pct === null ? '#4b6470' : usageColor(pct);
+  dot.style.background = color;
+  if (pct === null) {
+    val.textContent = '미입력';
+    val.classList.add('empty');
+  } else {
+    val.textContent = pct + '%';
+    val.style.color = color;
+  }
+  top.append(dot, name, val);
+
+  const track = document.createElement('div');
+  track.className = 'usage-track';
+  const bar = document.createElement('div');
+  bar.className = 'usage-bar';
+  bar.style.width = (pct === null ? 0 : pct) + '%';
+  if (pct !== null) bar.style.background = color;
+  track.append(bar);
+
+  const meta = document.createElement('div');
+  meta.className = 'usage-meta';
+  const parts = [];
+  const upd = usageShortTime(entry && entry.updated_at, '갱신') || (data ? usageShortTime(data.updated_at, '갱신') : '');
+  if (upd) parts.push(upd);
+  const reset = usageShortTime(entry && entry.reset_at, '초기화');
+  if (reset) parts.push(reset);
+  if (!parts.length) parts.push(pct === null ? '데이터 없음' : '');
+  meta.textContent = parts.filter(Boolean).join(' · ');
+
+  card.append(top, track, meta);
+  return card;
+}
+
+function renderTeam() {
+  const team = $('#team');
+  if (!team) return;
+  const frag = document.createDocumentFragment();
+  for (const row of USAGE_ROWS) frag.append(usageCard(row));
+  team.replaceChildren(frag);
+}
+
+async function fetchUsage() {
+  let ctrl = null;
+  let timer = null;
+  try {
+    if (typeof AbortController !== 'undefined') {
+      ctrl = new AbortController();
+      timer = setTimeout(() => ctrl.abort(), 4000);
+    }
+    const res = await fetch(USAGE_URL, {
+      cache: 'no-store',
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function refreshUsage() {
+  const data = await fetchUsage().catch(() => null);
+  if (data) {
+    usage = data;
+    renderTeam();
+  }
+}
+
+function startUsagePolling() {
+  refreshUsage();
+  clearInterval(usageTimer);
+  usageTimer = setInterval(refreshUsage, USAGE_INTERVAL);
+}
 
 const feed = $('#feed');
 const input = $('form textarea');
@@ -459,6 +622,7 @@ function applyState(data) {
       $('#invite').hidden = true;
       $('#mentionBtn').hidden = true;
     }
+    renderTeam();
     if (first) {
       if (state.owner) localStorage.setItem(saved, id + '.' + key);
       input.disabled = false;
@@ -511,6 +675,7 @@ function disconnect() {
   $('#mentionBtn').hidden = true;
   $('#choices').replaceChildren();
   feed.replaceChildren();
+  renderTeam();
   closeMenu();
 }
 
@@ -939,6 +1104,8 @@ function mount() {
   paintIcons(document);
   input.disabled = true;
   $('#send').disabled = true;
+  renderTeam();
+  startUsagePolling();
 
   $('#send').onmousedown = e => e.preventDefault();
   $('#send').onclick = () => submit();
