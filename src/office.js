@@ -45,6 +45,12 @@ function parseKeyPair(s) {
   const p = s.trim().split('.');
   return p.length === 2 && validHex(p[0]) && validHex(p[1]) ? p : null;
 }
+function expiredProblem(text) {
+  return (
+    typeof text === 'string' &&
+    /(유효하지|만료|링크를 확인|invalid|expired|not\s*found)/i.test(text)
+  );
+}
 
 const base = location.href.split('#')[0];
 const saved = 'office08-' + location.pathname;
@@ -268,6 +274,9 @@ const modal = $('dialog');
 let id = '';
 let key = '';
 let fresh = false;
+let explicitHash = false;
+let recoveredOnce = false;
+let creating = false;
 let state = null;
 let selected = '';
 let busy = false;
@@ -641,8 +650,28 @@ async function post(body) {
     body: JSON.stringify(body),
     cache: 'no-store',
   });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {}
+  if (!res.ok) {
+    const err = new Error('HTTP ' + res.status);
+    err.status = res.status;
+    const p =
+      data && typeof data === 'object'
+        ? data.problem || data.error || data.message || ''
+        : '';
+    err.problem = typeof p === 'string' ? p : '';
+    err.invalid = res.status === 404 || expiredProblem(err.problem);
+    throw err;
+  }
+  if (!data || typeof data !== 'object') {
+    const err = new Error('Invalid response');
+    err.problem = '유효하지 않거나 만료된 링크입니다.';
+    err.invalid = true;
+    throw err;
+  }
+  return data;
 }
 
 async function action(act, extra = {}, opts = {}) {
@@ -650,14 +679,23 @@ async function action(act, extra = {}, opts = {}) {
   try {
     data = await post({ id, key, action: act, ...extra });
   } catch (e) {
+    if (e && (e.invalid || e.status === 404)) {
+      const problem = e.problem || '유효하지 않거나 만료된 링크입니다.';
+      if (act === 'read') return { ok: false, problem, expired: true };
+      notice(problem);
+      return { ok: false, problem, expired: true };
+    }
     if (!opts.quiet)
       notice('연결에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     return { ok: false, network: true };
   }
-  if (data && data.problem) {
-    notice(data.problem);
+  if (data && (data.problem || data.invalid === true)) {
+    const problem = data.problem || '유효하지 않거나 만료된 링크입니다.';
+    const expired = data.invalid === true || expiredProblem(problem);
+    if (act === 'read' && expired) return { ok: false, problem, expired: true };
+    notice(problem);
     if (act === 'read') disconnect();
-    return { ok: false, problem: data.problem };
+    return { ok: false, problem, expired };
   }
   applyState(data);
   return { ok: true, data };
@@ -677,6 +715,109 @@ function disconnect() {
   feed.replaceChildren();
   renderTeam();
   closeMenu();
+}
+
+function clearSavedKey(deadPair) {
+  try {
+    if (deadPair) {
+      for (const k of Object.keys(localStorage)) {
+        if (k.startsWith('office08-') && localStorage.getItem(k) === deadPair)
+          localStorage.removeItem(k);
+      }
+    } else {
+      localStorage.removeItem(saved);
+    }
+  } catch {}
+}
+
+function showRecoveryCard() {
+  feed.replaceChildren();
+  const art = document.createElement('article');
+  art.className = 'recovery';
+  art.innerHTML =
+    '<div><i data-lucide="link"></i></div>' +
+    '<h2>방 링크가 만료되었습니다</h2>' +
+    '<p>이 대화방 링크는 더 이상 사용할 수 없습니다.<br>새 방을 만들면 바로 대화를 시작할 수 있습니다.</p>';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'newroomCta';
+  btn.textContent = '새 방 만들기';
+  btn.onclick = () => {
+    notice('');
+    createRoom();
+  };
+  art.append(btn);
+  feed.append(art);
+  paintIcons(feed);
+}
+
+async function createRoom() {
+  if (creating) return;
+  creating = true;
+  live = false;
+  clearTimeout(pollTimer);
+  pollTimer = null;
+  state = null;
+  input.disabled = true;
+  $('#send').disabled = true;
+  $('#invite').hidden = true;
+  $('#mentionBtn').hidden = true;
+  $('#choices').replaceChildren();
+  closeMenu();
+  feed.replaceChildren();
+  fresh = true;
+  explicitHash = false;
+  id = token();
+  key = token();
+  $('#sync').textContent = '연결 중';
+  showGuide();
+  if (modal.open) modal.close();
+  try {
+    if (location.hash)
+      history.replaceState(null, '', location.pathname + location.search);
+  } catch {}
+  const res = await action('create', { muse: token() });
+  creating = false;
+  if (res.ok) {
+    localStorage.setItem(saved, id + '.' + key);
+    notice(
+      '새 대화방이 열렸습니다. 기존 방을 이어가려면 대표 링크 끝의 #id.key를 이 주소 뒤에 붙여 여세요.'
+    );
+    startPolling();
+  } else if (res.network) {
+    notice('방을 만들지 못했습니다. 네트워크를 확인하고 다시 시도하세요.');
+    showRecoveryCard();
+  } else {
+    notice(res.problem || '방을 만들지 못했습니다. 새 방 만들기를 다시 시도해 주세요.');
+    showRecoveryCard();
+  }
+}
+
+async function recoverExpired(source, deadPair) {
+  live = false;
+  clearTimeout(pollTimer);
+  pollTimer = null;
+  state = null;
+  input.disabled = true;
+  $('#send').disabled = true;
+  $('#invite').hidden = true;
+  $('#mentionBtn').hidden = true;
+  $('#choices').replaceChildren();
+  closeMenu();
+  renderTeam();
+  $('#sync').textContent = '방 만료';
+  clearSavedKey(deadPair);
+  try {
+    if (location.hash)
+      history.replaceState(null, '', location.pathname + location.search);
+  } catch {}
+  if (source !== 'hash' && !recoveredOnce) {
+    recoveredOnce = true;
+    await createRoom();
+  } else {
+    notice('이 방 링크는 유효하지 않거나 만료되었습니다. 새 방을 만들어 주세요.');
+    showRecoveryCard();
+  }
 }
 
 function pollDelay() {
@@ -721,6 +862,10 @@ async function poll() {
       notice('연결이 불안정합니다. 자동으로 다시 시도 중입니다.');
     }
     schedulePoll(Math.min(2000 * Math.pow(2, Math.min(failCount, 3)), 12000));
+  } else if (res.expired) {
+    live = false;
+    const dead = id + '.' + key;
+    await recoverExpired(explicitHash ? 'hash' : 'saved', dead);
   } else {
     // problem response: link revoked or room read failed, disconnect() already handled
     live = false;
@@ -753,8 +898,13 @@ async function submit() {
     keepFocus(true);
     schedulePoll(120);
   } else {
-    updateComposer();
-    keepFocus();
+    if (res.expired) {
+      const dead = id + '.' + key;
+      await recoverExpired(explicitHash ? 'hash' : 'saved', dead);
+    } else {
+      updateComposer();
+      keepFocus();
+    }
   }
 }
 
@@ -1193,6 +1343,16 @@ function mount() {
     pcStatus();
     modal.showModal();
   };
+  $('#newroom').onclick = () => {
+    if (creating) return;
+    if (
+      !confirm(
+        '새 방을 만들면 이 브라우저는 새 방으로 전환됩니다. 기존 방으로 돌아가려면 기존 대표 링크(#id.key)를 먼저 복사해 두세요. 계속할까요?'
+      )
+    )
+      return;
+    createRoom();
+  };
   $('#close').onclick = () => modal.close();
   modal.addEventListener('click', e => {
     if (e.target !== modal) return;
@@ -1314,6 +1474,7 @@ async function boot() {
       } catch {}
     }
   }
+  explicitHash = fromHash;
 
   if (pair) {
     [id, key] = pair;
@@ -1328,24 +1489,15 @@ async function boot() {
           );
       }
       startPolling();
+    } else if (res.expired) {
+      await recoverExpired(fromHash ? 'hash' : 'saved', pair.join('.'));
+    } else if (res.network) {
+      notice('연결에 실패했습니다. 새로고침하거나 잠시 후 다시 시도해 주세요.');
     }
     return;
   }
 
-  fresh = true;
-  id = token();
-  key = token();
-  showGuide();
-  const res = await action('create', { muse: token() });
-  if (res.ok) {
-    localStorage.setItem(saved, id + '.' + key);
-    notice(
-      '새 대화방이 열렸습니다. 기존 방을 이어가려면 대표 링크 끝의 #id.key를 이 주소 뒤에 붙여 여세요.'
-    );
-    startPolling();
-  } else if (res.network) {
-    notice('방을 만들지 못했습니다. 네트워크를 확인하고 새로고침하세요.');
-  }
+  await createRoom();
 }
 
 mount();

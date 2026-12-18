@@ -317,6 +317,25 @@ article button,
   color: #006856;
   background: #d9f3ec;
 }
+article.recovery button,
+#newroom {
+  background: #086e60;
+  color: #ffffff;
+  font-weight: 700;
+}
+article.recovery button {
+  padding: 12px 24px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+article.recovery p {
+  margin-bottom: 18px;
+}
+#newroom {
+  padding: 11px 18px;
+  font-size: 15px;
+  margin: 2px 0 0;
+}
 em {
   display: grid;
   place-items: center;
