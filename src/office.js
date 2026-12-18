@@ -1,4 +1,4 @@
-const API = 'https://api-v2.appdeploy.ai/app/office-08-3gmoeu/api/office';
+const API = 'https://office-09-api.carbidelab.workers.dev/api/office';
 
 const ICONS = {
   layers:
