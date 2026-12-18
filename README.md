@@ -1,0 +1,16 @@
+# OFFICE-08 · 업무 대화방 (GitHub Pages 버전)
+
+- 배포 주소: https://carbidelab.github.io/office-08/
+- 백엔드: `https://api-v2.appdeploy.ai/app/office-08-3gmoeu/api/office` (기존 API 그대로 사용, CORS `https://carbidelab.github.io` 허용)
+- 기존 방 이어쓰기: 기존 대표 링크 끝의 `#id.key`를 새 주소 뒤에 붙여 한 번 열면 `localStorage`에 저장되고, 다음부터는 주소만 열면 바로 열립니다.
+
+## 최적화 내용
+1. 전송 후 입력창 커서 유지 — 전송 중 textarea를 비활성화하지 않고, 엔터·버튼·멘션 선택 후 `requestAnimationFrame`으로 포커스와 커서 위치를 복구합니다.
+2. `@` 자동완성 — `@` 입력 또는 `@ 멘션` 버튼으로 `@all`, `@뮤즈`, `@GPT`, `@피클`, `@Gemini`를 위/아래/Tab/Enter 또는 클릭으로 선택합니다.
+3. 긴 대화 속도 개선 + 응답 상태 배지 — 최근 40건만 렌더하고 `이전 대화 더보기`로 확장하며, 대표의 `@피클`/`@뮤즈`/`@GPT`/`@Gemini`/`@all` 메시지에 완료/대기 배지를 표시합니다.
+4. 스마트 폴링 — 활성 탭 1.8초, 백그라운드 탭 5초, 전송 직후 즉시 재조회, 네트워크 오류 시 지수 백오프.
+
+## 파일
+- `index.html`, `src/styles.css`, `src/office.js` — 앱 본체 (순수 정적 파일, 빌드 불필요)
+- `assets/OFFICE09_1.zip` — OFFICE-09 PC 통합 실행 파일 (`office09.py`, `START.cmd`)
+- `assets/office08.py` — 기존 GPT 단독 시험용 PC 스크립트
