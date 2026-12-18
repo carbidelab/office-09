@@ -56,7 +56,12 @@ const base = location.href.split('#')[0];
 const saved = 'office08-' + location.pathname;
 const targetNames = ['all', '뮤즈', 'GPT', '피클', 'Gemini'];
 const names = ['뮤즈', 'GPT', '피클', 'Gemini'];
-const roles = ['업무 총괄', '분석 · 검수', '조사 · 행정', '자료 조사'];
+const roles = [
+  'PC 실무 · 로컬 관제 · 최종 검수',
+  '전략기획 · 개발 · 논리 검수',
+  '24시간 클라우드 실행 · 실시간 보고',
+  '고속 리서치 · 요약 · 초안',
+];
 const AGENTS = [
   { who: '피클', field: 'pickleKey' },
   { who: 'Gemini', field: 'gemKey' },
@@ -178,7 +183,10 @@ function todayPickleCount() {
 function usageCard(row) {
   const card = document.createElement('div');
   card.className = 'usage-row';
-  card.title = row.role;
+  card.title = row.label + ' · ' + row.role;
+  const role = document.createElement('div');
+  role.className = 'usage-role';
+  role.textContent = row.role;
   const top = document.createElement('div');
   top.className = 'usage-top';
   const dot = document.createElement('i');
@@ -191,7 +199,7 @@ function usageCard(row) {
 
   if (row.key === '피클') {
     card.classList.add('pickle');
-    card.title = row.role + ' · 실시간 사용량 API 미제공, 방 안의 오늘 응답 건수 기준(추정)';
+    card.title = row.label + ' · ' + row.role + ' · 실시간 사용량 API 미제공, 방 안의 오늘 응답 건수 기준(추정)';
     dot.classList.add('live');
     val.textContent = '실시간';
     val.style.color = '#15936a';
@@ -200,7 +208,7 @@ function usageCard(row) {
     const count = todayPickleCount();
     meta.textContent = count == null ? '방 연결 시 응답 집계' : '오늘 응답 ' + count + '건(추정)';
     top.append(dot, name, val);
-    card.append(top, meta);
+    card.append(top, role, meta);
     return card;
   }
 
@@ -251,7 +259,7 @@ function usageCard(row) {
   if (!parts.length) parts.push(pct === null ? '데이터 없음' : '');
   meta.textContent = parts.filter(Boolean).join(' · ');
 
-  card.append(top, track, meta);
+  card.append(top, role, track, meta);
   return card;
 }
 
@@ -461,8 +469,8 @@ function updateHint(typed, active, owner) {
     hint.textContent =
       typed && !typed.name
         ? '위에서 대상을 고르거나 @이름을 정확히 입력하세요.'
-        : active === 'all' && state.bridge
-          ? '@all · ' + displayName('GPT') + '와 ' + displayName('피클') + '에 함께 전달됩니다.'
+        : active === 'all'
+          ? '@all · 뮤즈 · 피클 · GPT · Gemini에 함께 전달됩니다.'
           : active
             ? mentionLabel(active) + ' 선택됨 · 같은 버튼을 누르면 해제됩니다.'
             : '일반 메시지 · 대상을 지정하려면 버튼을 누르거나 @이름을 입력하세요.';
@@ -535,7 +543,7 @@ function render() {
   feed.replaceChildren();
   if (!rows.length) {
     feed.innerHTML =
-      '<article><div><i data-lucide="messages-square"></i></div><h2>첫 대화를 시작하세요</h2><p>OFFICE–08 · AI 협업 시범실</p></article>';
+      '<article><div><i data-lucide="messages-square"></i></div><h2>첫 대화를 시작하세요</h2><p>협동업무실 · AI 협업 시범실</p></article>';
     if (state.owner) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1135,7 +1143,7 @@ function mkBtn(text, fn) {
 
 function agentPrompt(who, k) {
   return (
-    'OFFICE-08 ' +
+    '협동업무실 ' +
     who +
     ' 1회 연결 시험입니다. 다음 전용 링크를 직접 열고 대표가 보낸 가장 최근 @' +
     who +
@@ -1463,7 +1471,7 @@ function mount() {
   $('#guide').onclick = () => {
     if (!state || !state.muse) return;
     const prompt =
-      'OFFICE-08 뮤즈 연결 시험입니다. 다음 전용 링크를 직접 열고 대표가 보낸 요청에 뮤즈로 답하세요. 링크와 키는 공개하지 마세요.\n' +
+      '협동업무실 뮤즈 연결 시험입니다. 다음 전용 링크를 직접 열고 대표가 보낸 요청에 뮤즈로 답하세요. 링크와 키는 공개하지 마세요.\n' +
       roomUrl(state.muse);
     copyText(prompt, displayName('뮤즈') + '용 테스트 요청문을 복사했습니다.');
   };

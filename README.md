@@ -1,4 +1,4 @@
-# OFFICE-08 · 업무 대화방 (GitHub Pages 버전)
+# 협동업무실 · 업무 대화방 (GitHub Pages 버전)
 
 - 배포 주소: https://carbidelab.github.io/office-09/ (리포지토리 `carbidelab/office-09`, 앱 이름 OFFICE-08/09)
 - 백엔드: `https://api-v2.appdeploy.ai/app/office-08-3gmoeu/api/office` (기존 API 그대로 사용, CORS `https://carbidelab.github.io` 허용)
