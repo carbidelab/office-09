@@ -56,15 +56,42 @@ const AGENTS = [
   { who: 'Gemini', field: 'gemKey' },
 ];
 
+/* 표시 전용 이름 매핑 — 내부 who 값과 멘션 키워드(@뮤즈/@GPT/@피클/@Gemini)는 그대로 둔다. */
+const DISPLAY = {
+  뮤즈: '덩곰쿤(뮤즈)',
+  피클: '두둥(피클)',
+  GPT: '두둥2(GPT)',
+  Codex: '두둥2(GPT)',
+  Gemini: '두둥3(Gemini)',
+};
+const AVATAR = {
+  뮤즈: '덩',
+  피클: '두',
+  GPT: '2',
+  Codex: '2',
+  Gemini: '3',
+};
+const displayName = n => DISPLAY[n] || n || '';
+const avatar = n => AVATAR[n] || (n || '?')[0];
+const mentionLabel = n => '@' + displayName(n);
+function resolveTarget(piece) {
+  const p = (piece || '').toLowerCase();
+  return (
+    targetNames.find(
+      n => n.toLowerCase() === p || displayName(n).toLowerCase() === p
+    ) || null
+  );
+}
+
 $('#team').innerHTML = names
   .map(
     (n, i) =>
       '<div><em class="c' +
       i +
       '">' +
-      n[0] +
+      avatar(n) +
       '</em>' +
-      n +
+      displayName(n) +
       '<span>' +
       roles[i] +
       '</span></div>'
@@ -105,7 +132,7 @@ function mention(value) {
   const match = value.trimStart().match(/^@(\S*)\s*([\s\S]*)$/u);
   if (!match) return null;
   const prefix = match[1].toLowerCase();
-  const name = targetNames.find(n => n.toLowerCase() === prefix);
+  const name = resolveTarget(match[1]);
   return { name, prefix, body: match[2].trim() };
 }
 
@@ -119,8 +146,7 @@ function message(value, picked) {
 function parseTarget(content) {
   const m = /^@([^\s]+)/u.exec((content || '').trimStart());
   if (!m) return null;
-  const p = m[1].toLowerCase();
-  return targetNames.find(t => t.toLowerCase() === p) || null;
+  return resolveTarget(m[1]);
 }
 
 function findReply(rows, num, whos) {
@@ -143,8 +169,8 @@ function badgesFor(m, rows) {
   let list;
   if (t === 'all')
     list = [
-      { label: 'GPT', who: ['Codex', 'PC', 'GPT'] },
-      { label: '피클', who: ['피클'] },
+      { label: displayName('GPT'), who: ['Codex', 'PC', 'GPT'] },
+      { label: displayName('피클'), who: ['피클'] },
     ];
   else if (t === '뮤즈') list = [{ label: null, who: ['뮤즈', 'GPT'] }];
   else if (t === 'GPT') list = [{ label: null, who: ['Codex', 'PC', 'GPT'] }];
@@ -210,16 +236,16 @@ function updateHint(typed, active, owner) {
       typed && !typed.name
         ? '위에서 대상을 고르거나 @이름을 정확히 입력하세요.'
         : active === 'all' && state.bridge
-          ? '@all · GPT와 피클에 함께 전달됩니다.'
+          ? '@all · ' + displayName('GPT') + '와 ' + displayName('피클') + '에 함께 전달됩니다.'
           : active
-            ? '@' + active + ' 선택됨 · 같은 버튼을 누르면 해제됩니다.'
+            ? mentionLabel(active) + ' 선택됨 · 같은 버튼을 누르면 해제됩니다.'
             : '일반 메시지 · 대상을 지정하려면 버튼을 누르거나 @이름을 입력하세요.';
   } else if (typed && !typed.name) {
     hint.textContent = '위에서 대상을 고르거나 @이름을 정확히 입력하세요.';
   } else if (state.agent) {
-    hint.textContent = state.agent + ' 전용 · 발급 이후 개별 요청만 표시됩니다.';
+    hint.textContent = displayName(state.agent) + ' 전용 · 발급 이후 개별 요청만 표시됩니다.';
   } else {
-    hint.textContent = '뮤즈 전용 · 다른 AI의 실제 답변만 전달해 주세요.';
+    hint.textContent = displayName('뮤즈') + ' 전용 · 다른 AI의 실제 답변만 전달해 주세요.';
   }
 }
 
@@ -232,7 +258,11 @@ function choices() {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.name = n;
-    b.textContent = state.owner ? '@' + n : state.agent || n === '뮤즈' ? n : n + ' 전달';
+    b.textContent = state.owner
+      ? mentionLabel(n)
+      : state.agent || n === '뮤즈'
+        ? displayName(n)
+        : displayName(n) + ' 전달';
     b.className = n === selected ? 'chosen' : '';
     b.setAttribute('aria-pressed', String(n === selected));
     b.onmousedown = e => e.preventDefault();
@@ -323,13 +353,13 @@ function render() {
     row.className = 'row' + (self ? ' self' : '');
     const em = document.createElement('em');
     em.className = 'c' + i;
-    em.textContent = (m.who || '?')[0];
+    em.textContent = avatar(m.who);
     const box = document.createElement('div');
     const meta = document.createElement('div');
     meta.className = 'meta';
     const strong = document.createElement('strong');
     strong.textContent =
-      m.who +
+      displayName(m.who) +
       (m.directAgent
         ? ' · 전용 링크'
         : direct
@@ -337,7 +367,7 @@ function render() {
             ? ' · PC 응답'
             : ' · 연결 시험/상태'
           : i > 0
-            ? ' · 뮤즈 전달'
+            ? ' · ' + displayName('뮤즈') + ' 전달'
             : '');
     const time = document.createElement('time');
     time.textContent =
@@ -561,9 +591,9 @@ function renderMenu(query) {
     b.setAttribute('aria-selected', String(idx === menuIndex));
     const em = document.createElement('em');
     em.className = it.name === 'all' ? '' : 'c' + names.indexOf(it.name);
-    em.textContent = it.name === 'all' ? '@' : it.name[0];
+    em.textContent = it.name === 'all' ? '@' : avatar(it.name);
     const label = document.createElement('span');
-    label.textContent = '@' + it.name;
+    label.textContent = mentionLabel(it.name);
     const role = document.createElement('span');
     role.className = 'role';
     role.textContent = it.role;
@@ -595,10 +625,18 @@ function openMenu(query) {
     return;
   }
   const q = (query || '').toLowerCase();
-  const items = targetNames.filter(n => !q || n.toLowerCase().startsWith(q));
+  const items = targetNames.filter(
+    n =>
+      !q ||
+      n.toLowerCase().startsWith(q) ||
+      displayName(n).toLowerCase().startsWith(q)
+  );
   menuChoices = items.map(n => ({
     name: n,
-    role: n === 'all' ? 'GPT · 피클 함께' : roles[names.indexOf(n)],
+    role:
+      n === 'all'
+        ? displayName('GPT') + ' · ' + displayName('피클') + ' 함께'
+        : roles[names.indexOf(n)],
   }));
   if (menuIndex >= menuChoices.length) menuIndex = 0;
   renderMenu(q);
@@ -736,25 +774,25 @@ function agentPanel() {
     head.className = 'agent-head';
     const em = document.createElement('em');
     em.className = 'c' + names.indexOf(a.who);
-    em.textContent = a.who[0];
+    em.textContent = avatar(a.who);
     const nm = document.createElement('span');
-    nm.textContent = a.who + ' 전용 링크';
+    nm.textContent = displayName(a.who) + ' 전용 링크';
     head.append(em, nm);
     const st = document.createElement('p');
     st.className = 'agent-state';
     st.textContent = k
-      ? '링크 발급됨 · 이 링크 소지자는 ' + a.who + ' 이름으로만 요청/답변합니다.'
+      ? '링크 발급됨 · 이 링크 소지자는 ' + displayName(a.who) + ' 이름으로만 요청/답변합니다.'
       : '아직 링크가 없습니다.';
     const btns = document.createElement('div');
     btns.className = 'agent-btns';
     if (k) {
       btns.append(
         mkBtn('링크 복사', () =>
-          copyText(roomUrl(k), a.who + ' 링크를 복사했습니다.')
+          copyText(roomUrl(k), displayName(a.who) + ' 링크를 복사했습니다.')
         ),
         mkBtn('시험 메시지 게시', () => postTest(a.who)),
         mkBtn('요청문 복사', () =>
-          copyText(agentPrompt(a.who, k), a.who + ' 요청문을 복사했습니다.')
+          copyText(agentPrompt(a.who, k), displayName(a.who) + ' 요청문을 복사했습니다.')
         ),
         mkBtn('링크 해제', () => revokeAgent(a.who))
       );
@@ -773,19 +811,20 @@ async function issueAgent(who) {
   busyAction = false;
   if (res.ok)
     $('#agentNote').textContent =
-      who + ' 전용 링크를 발급했습니다. 시험 메시지를 게시하고 요청문을 복사해 전달하세요.';
+      displayName(who) +
+      ' 전용 링크를 발급했습니다. 시험 메시지를 게시하고 요청문을 복사해 전달하세요.';
   else $('#agentNote').textContent = res.problem || '링크 발급에 실패했습니다.';
   agentPanel();
 }
 
 async function revokeAgent(who) {
   if (!state || !state.owner || busyAction) return;
-  if (!confirm(who + ' 전용 링크를 해제할까요? 기존 링크로는 더 이상 접근할 수 없습니다.'))
+  if (!confirm(displayName(who) + ' 전용 링크를 해제할까요? 기존 링크로는 더 이상 접근할 수 없습니다.'))
     return;
   busyAction = true;
   const res = await action('access', { who, access: null });
   busyAction = false;
-  if (res.ok) $('#agentNote').textContent = who + ' 전용 링크를 해제했습니다.';
+  if (res.ok) $('#agentNote').textContent = displayName(who) + ' 전용 링크를 해제했습니다.';
   else $('#agentNote').textContent = res.problem || '링크 해제에 실패했습니다.';
   agentPanel();
 }
@@ -799,7 +838,7 @@ async function postTest(who) {
   busyAction = false;
   if (res.ok) {
     $('#agentNote').textContent =
-      '@' + who + ' 연결 확인 요청을 게시했습니다. 요청문을 복사해 전달하세요.';
+      mentionLabel(who) + ' 연결 확인 요청을 게시했습니다. 요청문을 복사해 전달하세요.';
     forceBottom = true;
     render();
   } else {
@@ -815,13 +854,14 @@ function pcStatus() {
   if (modeNote) {
     if (!hasPickle)
       modeNote.textContent =
-        '피클 전용 링크를 먼저 발급하면 통합 PC 키를 발급할 수 있습니다.';
+        displayName('피클') +
+        ' 전용 링크를 먼저 발급하면 통합 PC 키를 발급할 수 있습니다.';
     else if (paired)
       modeNote.textContent =
         'PC 키가 연결되어 있습니다. 키를 바꾸려면 먼저 해제하세요.';
     else
       modeNote.textContent =
-        '피클 링크가 준비되었습니다. 통합 PC 키를 발급할 수 있습니다.';
+        displayName('피클') + ' 링크가 준비되었습니다. 통합 PC 키를 발급할 수 있습니다.';
   }
   $('#pair09').disabled = !hasPickle || paired;
   $('#pcPair').disabled = paired;
@@ -844,7 +884,7 @@ async function issuePc(bridge) {
     return;
   }
   if (bridge && !state.pickleKey) {
-    $('#pcNote').textContent = '피클 링크를 먼저 발급하세요.';
+    $('#pcNote').textContent = displayName('피클') + ' 링크를 먼저 발급하세요.';
     return;
   }
   busyPc = true;
@@ -1010,22 +1050,31 @@ function mount() {
     const prompt =
       'OFFICE-08 뮤즈 연결 시험입니다. 다음 전용 링크를 직접 열고 대표가 보낸 요청에 뮤즈로 답하세요. 링크와 키는 공개하지 마세요.\n' +
       roomUrl(state.muse);
-    copyText(prompt, '뮤즈용 테스트 요청문을 복사했습니다.');
+    copyText(prompt, displayName('뮤즈') + '용 테스트 요청문을 복사했습니다.');
   };
   $('#guest').onclick = () => {
     if (!state || !state.muse) {
-      flashResult('뮤즈 링크가 없습니다.');
+      flashResult(displayName('뮤즈') + ' 링크가 없습니다.');
       return;
     }
-    copyText(roomUrl(state.muse), '뮤즈 링크만 복사했습니다.');
+    copyText(roomUrl(state.muse), displayName('뮤즈') + ' 링크만 복사했습니다.');
   };
   $('#rotate').onclick = async () => {
     if (!state || !state.owner || busyAction) return;
-    if (!confirm('뮤즈 링크를 교체할까요? 기존 뮤즈 링크는 즉시 만료됩니다.')) return;
+    if (
+      !confirm(
+        displayName('뮤즈') +
+          ' 링크를 교체할까요? 기존 ' +
+          displayName('뮤즈') +
+          ' 링크는 즉시 만료됩니다.'
+      )
+    )
+      return;
     busyAction = true;
     const res = await action('rotate', { muse: token() });
     busyAction = false;
-    if (res.ok) flashResult('뮤즈 링크를 교체했습니다. 기존 링크는 만료되었습니다.');
+    if (res.ok)
+      flashResult(displayName('뮤즈') + ' 링크를 교체했습니다. 기존 링크는 만료되었습니다.');
     else flashResult(res.problem || '교체에 실패했습니다.');
   };
   $('#mine').onclick = () => {
