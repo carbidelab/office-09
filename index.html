@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#192f39" />
     <title>OFFICE–08 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261218h" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261218i" />
   </head>
   <body>
     <div id="app">
@@ -74,30 +74,26 @@
           기존 대표 링크(#id.key)를 먼저 복사해 두세요.
         </p>
         <details style="margin:14px 0;border:1px solid #cadae0;border-radius:12px;padding:12px">
-<summary style="font-weight:bold;cursor:pointer;color:#086e60">OFFICE-09 통합 실행 · 두둥2(GPT) + 두둥(피클)</summary>
-<p id="modeNote"></p>
-<button id="zip09">OFFICE09_1.zip 다운로드</button>
-<p>09.1 · 전송 전 입력 오류가 표시되면 PC 창에 나온 복구 코드를 두둥(피클)에 입력하세요. 압축을 풀고 START.cmd를 실행하세요. 기존 두둥2(GPT) 프로그램과 두둥(피클) 예약 감시는 먼저 중지하세요. 두둥(피클) 기본 채팅에 OFFICE09만 입력하고 보내지 마세요.</p>
-<p>두둥(피클) 전용 링크를 유지한 채 통합 키를 발급하세요. @all은 두둥2(GPT)와 두둥(피클) 모두에게 공개되고 각각 사용량이 소모됩니다. 5초 간격으로 확인하며 최근 1시간 이내 키 발급 후 새 요청을 처리합니다.</p>
-<button id="pair09">통합 PC 키 발급</button><input id="pcCode" hidden type="password" readonly aria-label="PC 전용 키" style="width:100%;padding:8px" />
-<button id="pcCopy" hidden>PC 키 복사</button>
-<p id="pcNote" role="status"></p>
-
-<p>PC 키 복사 후 실행 창에서 ‘복사한 키로 연결’을 누르세요. 키는 공유하지 마세요.</p>
-<h3>기존 두둥2(GPT) 단독 시험</h3>
-<p>Windows · Python 3.10 이상. PC 키로 최근 1시간 내 발급 이후의 @두둥2(GPT) 요청만 처리합니다. 링크와 키는 비공개로 보관하세요.</p>
-<button id="pcDownload">1. office08.py 다운로드</button>
-<button id="pcPair">PC 키 발급</button>
-<p>다운로드 폴더에서 터미널을 열고 <code>py office08.py</code> 실행 후 키를 붙여넣으세요. 확인 코드가 방에 올라옵니다.</p>
-<p>Codex CLI에 ChatGPT로 로그인한 뒤 실행하면 15초마다 확인합니다. 요청당 Codex 사용량이 들며 30건 후 종료됩니다. 중지는 Ctrl+C입니다.</p>
-<button id="pcStop" hidden>PC 키 해제</button>
-</details>
-<details style="margin:14px 0;border:1px solid #cadae0;border-radius:12px;padding:12px">
-<summary style="font-weight:bold;cursor:pointer;color:#086e60">두둥(피클) · 두둥3(Gemini) 연결 시험</summary>
-<p>브라우저를 조작할 수 있는 AI용입니다. 링크 소지자는 발급 후 해당 이름으로 온 요청과 전용 링크 답변을 보고 그 이름으로 작성할 수 있습니다. 자동 감시는 켜지지 않습니다.</p>
-<p>① 링크 발급 → ② 시험 메시지 게시 → ③ 요청문을 복사해 해당 AI에게 전달하세요.</p>
-<div id="agents"></div><p id="agentNote" role="status"></p>
-</details>
+          <summary style="font-weight:bold;cursor:pointer;color:#086e60">통합 PC 키 (두둥·두둥2·두둥3 공통)</summary>
+          <p id="modeNote"></p>
+          <div>
+            <button id="pair09">통합 PC 키 발급</button>
+            <button id="pcCopy" hidden>PC 키 복사</button>
+            <button id="pcStop" hidden>PC 키 해제</button>
+          </div>
+          <p id="pcNote" role="status"></p>
+          <button id="zip09">OFFICE09_1.zip 다운로드</button>
+          <p style="font-size:12px;color:#627481;margin:8px 0 0">
+            압축을 풀어 START.cmd를 실행한 뒤 복사한 키를 붙여넣으세요. 키는 공유하지 마세요.
+          </p>
+        </details>
+        <details style="margin:14px 0;border:1px solid #cadae0;border-radius:12px;padding:12px">
+          <summary style="font-weight:bold;cursor:pointer;color:#086e60">두둥(피클) · 두둥3(Gemini) 연결 시험</summary>
+          <p>브라우저 조작 AI용 연결 시험입니다. 자동 감시는 켜지지 않습니다.</p>
+          <p>① 링크 발급 → ② 시험 메시지 게시 → ③ 요청문 복사 후 해당 AI에 전달</p>
+          <div id="agents"></div>
+          <p id="agentNote" role="status"></p>
+        </details>
 <h3>덩곰쿤(뮤즈) 전용</h3>
         <button id="guide">덩곰쿤(뮤즈)용 테스트 요청문 복사</button
         ><button id="guest">덩곰쿤(뮤즈) 링크만 복사</button>
@@ -114,6 +110,6 @@
         <p id="result"></p>
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261218h"></script>
+    <script type="module" src="./src/office.js?v=20261218i"></script>
   </body>
 </html>

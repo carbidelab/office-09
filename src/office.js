@@ -1203,17 +1203,9 @@ function pcStatus() {
         displayName('피클') + ' 링크가 준비되었습니다. 통합 PC 키를 발급할 수 있습니다.';
   }
   $('#pair09').disabled = !hasPickle || paired;
-  $('#pcPair').disabled = paired;
+  $('#pair09').hidden = paired;
   $('#pcStop').hidden = !paired;
-  const canShow = paired && !!pcFull;
-  $('#pcCode').hidden = !canShow;
-  $('#pcCopy').hidden = !canShow;
-  if (canShow) $('#pcCode').value = pcFull;
-  if (!paired && !$('#pcCode').hidden) {
-    $('#pcCode').hidden = true;
-    $('#pcCopy').hidden = true;
-    $('#pcCode').value = '';
-  }
+  $('#pcCopy').hidden = !(paired && !!pcFull);
 }
 
 async function autoIssueSetup() {
@@ -1399,9 +1391,7 @@ function mount() {
   });
 
   $('#zip09').onclick = () => downloadFile('./assets/OFFICE09_1.zip', 'OFFICE09_1.zip');
-  $('#pcDownload').onclick = () => downloadFile('./assets/office08.py', 'office08.py');
   $('#pair09').onclick = () => issuePc(true);
-  $('#pcPair').onclick = () => issuePc(false);
   $('#pcCopy').onclick = () => {
     if (!pcFull) return;
     copyText(pcFull, 'PC 키를 복사했습니다.');
@@ -1416,8 +1406,6 @@ function mount() {
     busyPc = false;
     if (res.ok) {
       pcFull = null;
-      $('#pcCode').value = '';
-      $('#pcCode').hidden = true;
       $('#pcCopy').hidden = true;
       $('#pcNote').textContent = '기존 키를 해제했습니다.';
       pcStatus();
