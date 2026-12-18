@@ -282,6 +282,7 @@ let selected = '';
 let busy = false;
 let busyAction = false;
 let busyPc = false;
+let autoIssuing = false;
 let pcFull = null;
 let limit = 40;
 let live = false;
@@ -638,6 +639,7 @@ function applyState(data) {
       choices();
     }
     render();
+    if (state.owner) autoIssueSetup();
   }
   live = true;
   touchSync();
@@ -1212,6 +1214,36 @@ function pcStatus() {
     $('#pcCopy').hidden = true;
     $('#pcCode').value = '';
   }
+}
+
+async function autoIssueSetup() {
+  if (autoIssuing || !state || !state.owner) return;
+  if (!id || !key) return;
+  const needAgents = AGENTS.some(a => !state[a.field]);
+  const needBridge = !state.paired && !state.bridge;
+  if (!needAgents && !needBridge) return;
+  const rid = id;
+  autoIssuing = true;
+  try {
+    for (const a of AGENTS) {
+      if (!state || !state.owner || id !== rid) return;
+      if (state[a.field]) continue;
+      const res = await action('access', { who: a.who, access: token() });
+      if (!res.ok) return;
+    }
+    if (!state || !state.owner || id !== rid) return;
+    if (!state.paired && !state.bridge && state.pickleKey) {
+      const pc = token();
+      const res = await action('pair', { pc, bridge: true });
+      if (res.ok && id === rid) {
+        pcFull = id + '.' + pc;
+        pcStatus();
+      }
+    }
+  } finally {
+    autoIssuing = false;
+  }
+  if (state && state.owner && id !== rid) autoIssueSetup();
 }
 
 async function issuePc(bridge) {
