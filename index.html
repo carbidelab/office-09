@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261219b" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261219c" />
   </head>
   <body>
     <div id="app">
@@ -130,19 +130,25 @@
         <p id="brainUpdated" class="brain-updated">마지막 수정 · 확인 중</p>
         <div id="brainDenied" class="brain-denied" role="note" hidden></div>
         <label class="brain-field" for="brainProfile">
-          <span class="brain-label">👤 나 (대표·사업·톤)</span>
+          <span class="brain-label"
+            ><span>👤 나 (대표·사업·톤)</span
+            ><span class="brain-count" id="brainProfileCount">0 / 3,000</span></span
+          >
           <textarea id="brainProfile" rows="4" maxlength="3000" spellcheck="false"></textarea>
-          <span class="brain-count" id="brainProfileCount">0 / 3,000</span>
         </label>
         <label class="brain-field" for="brainTasks">
-          <span class="brain-label">📌 하는 일 (진행 중·우선순위)</span>
+          <span class="brain-label"
+            ><span>📌 하는 일 (진행 중·우선순위)</span
+            ><span class="brain-count" id="brainTasksCount">0 / 3,000</span></span
+          >
           <textarea id="brainTasks" rows="5" maxlength="3000" spellcheck="false"></textarea>
-          <span class="brain-count" id="brainTasksCount">0 / 3,000</span>
         </label>
         <label class="brain-field" for="brainRules">
-          <span class="brain-label">📏 공통 규칙 (금지·원칙)</span>
+          <span class="brain-label"
+            ><span>📏 공통 규칙 (금지·원칙)</span
+            ><span class="brain-count" id="brainRulesCount">0 / 3,000</span></span
+          >
           <textarea id="brainRules" rows="4" maxlength="3000" spellcheck="false"></textarea>
-          <span class="brain-count" id="brainRulesCount">0 / 3,000</span>
         </label>
         <div class="brain-foot">
           <button id="brainSave" type="button">저장하기</button>
@@ -153,6 +159,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261219b"></script>
+    <script type="module" src="./src/office.js?v=20261219c"></script>
   </body>
 </html>

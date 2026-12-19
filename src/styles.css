@@ -899,11 +899,13 @@ dialog.brain-modal h2 {
 }
 .brain-field {
   display: block;
-  position: relative;
   margin: 0 0 14px;
 }
 .brain-label {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 6px;
   font-size: 14px;
   font-weight: 750;
@@ -919,7 +921,7 @@ dialog.brain-modal h2 {
   border: 1px solid #cadae0;
   border-radius: 12px;
   background: #f8fbfc;
-  padding: 10px 12px 24px;
+  padding: 10px 12px;
   font-size: 15px;
   line-height: 1.55;
   color: #17283a;
@@ -935,16 +937,13 @@ dialog.brain-modal h2 {
   color: #3d5561;
 }
 .brain-count {
-  position: absolute;
-  right: 12px;
-  bottom: 7px;
-  padding: 0 3px;
-  border-radius: 4px;
-  background: rgba(248, 251, 252, 0.88);
-  color: #78909b;
-  font-size: 11px;
+  padding: 0;
+  color: #6b8591;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   pointer-events: none;
 }
 .brain-count.near {
