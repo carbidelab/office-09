@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261218l" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261219a" />
   </head>
   <body>
     <div id="app">
@@ -15,6 +15,10 @@
           <h2><i data-lucide="layers"></i> 협동업무실</h2>
           <small>WORKSPACE</small>
           <div class="active"><i data-lucide="hash"></i> 업무 대화방</div>
+          <button id="brainBtn" class="brain-btn" type="button" aria-haspopup="dialog">
+            <span class="brain-title">🧠 공유 뇌</span>
+            <span id="brainMeta" class="brain-meta">불러오는 중</span>
+          </button>
           <small>업무 분담</small>
           <div id="team"></div>
           <footer>시범 운영 · 텍스트 전용<br />최근 100건 이내 보관</footer>
@@ -115,10 +119,40 @@
         ></textarea>
         <p id="result"></p>
       </dialog>
+      <dialog id="brainModal" class="brain-modal" aria-labelledby="brainTitle">
+        <button id="brainClose" class="x-btn" type="button" aria-label="닫기">
+          <i data-lucide="x"></i>
+        </button>
+        <h2 id="brainTitle">🧠 공유 뇌 <span class="brain-sub">(세컨드브레인)</span></h2>
+        <p class="brain-lead">
+          4명의 AI(덩곰쿤·두둥·두둥2·두둥3)가 매번 함께 읽는 공통 기억입니다.
+        </p>
+        <p id="brainUpdated" class="brain-updated">마지막 수정 · 확인 중</p>
+        <div id="brainDenied" class="brain-denied" role="note" hidden></div>
+        <label class="brain-field" for="brainProfile">
+          <span class="brain-label">👤 나 (대표·사업·톤)</span>
+          <textarea id="brainProfile" rows="4" maxlength="3000" spellcheck="false"></textarea>
+          <span class="brain-count" id="brainProfileCount">0 / 3,000</span>
+        </label>
+        <label class="brain-field" for="brainTasks">
+          <span class="brain-label">📌 하는 일 (진행 중·우선순위)</span>
+          <textarea id="brainTasks" rows="5" maxlength="3000" spellcheck="false"></textarea>
+          <span class="brain-count" id="brainTasksCount">0 / 3,000</span>
+        </label>
+        <label class="brain-field" for="brainRules">
+          <span class="brain-label">📏 공통 규칙 (금지·원칙)</span>
+          <textarea id="brainRules" rows="4" maxlength="3000" spellcheck="false"></textarea>
+          <span class="brain-count" id="brainRulesCount">0 / 3,000</span>
+        </label>
+        <div class="brain-foot">
+          <button id="brainSave" type="button">저장하기</button>
+          <span id="brainStatus" role="status"></span>
+        </div>
+      </dialog>
       <dialog id="lightbox" class="lightbox" aria-label="첨부 이미지 크게 보기">
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261218l"></script>
+    <script type="module" src="./src/office.js?v=20261219a"></script>
   </body>
 </html>

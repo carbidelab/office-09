@@ -822,6 +822,172 @@ details code {
   gap: 4px;
 }
 
+/* ---------- 공유 뇌 (세컨드브레인) ---------- */
+.brain-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(118, 236, 210, 0.12);
+  border: 1px solid rgba(118, 236, 210, 0.3);
+  color: #e2fbf5;
+  text-align: left;
+  font-weight: 700;
+}
+.brain-btn:hover {
+  background: rgba(118, 236, 210, 0.2);
+  filter: none;
+}
+.brain-btn .brain-title {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.brain-btn .brain-meta {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #a8d6cc;
+  word-break: keep-all;
+}
+dialog.brain-modal {
+  width: min(96vw, 720px);
+  padding: 24px 24px 20px;
+}
+dialog.brain-modal h2 {
+  font-size: 21px;
+}
+.brain-modal .brain-sub {
+  font-size: 14px;
+  font-weight: 600;
+  color: #55707c;
+}
+.brain-modal .brain-lead {
+  color: #3d5561;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 6px 0 8px;
+}
+.brain-modal .brain-updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 14px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #e7f6f2;
+  border: 1px solid #bfe5db;
+  color: #0b5b50;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.brain-modal .brain-denied {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff1e6;
+  border: 1px solid #f3d3b3;
+  color: #8a4b12;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.brain-field {
+  display: block;
+  position: relative;
+  margin: 0 0 14px;
+}
+.brain-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 750;
+  color: #17283a;
+}
+.brain-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 92px;
+  max-height: 38vh;
+  resize: vertical;
+  border: 1px solid #cadae0;
+  border-radius: 12px;
+  background: #f8fbfc;
+  padding: 10px 12px 24px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #17283a;
+  outline: none;
+}
+.brain-field textarea:focus {
+  border-color: #7fc8b9;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(8, 110, 96, 0.1);
+}
+.brain-field textarea[readonly] {
+  background: #eef3f6;
+  color: #3d5561;
+}
+.brain-count {
+  position: absolute;
+  right: 12px;
+  bottom: 7px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(248, 251, 252, 0.88);
+  color: #78909b;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.brain-count.near {
+  color: #9a4a00;
+  font-weight: 700;
+}
+.brain-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 2px;
+}
+#brainSave {
+  padding: 11px 20px;
+  border-radius: 12px;
+  background: #086e60;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+#brainStatus {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #086e60;
+  font-weight: 600;
+}
+#brainStatus.error {
+  color: #b23c17;
+}
+.brain-modal .x-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  margin: 0;
+  padding: 7px;
+  border-radius: 10px;
+  background: #edf2f6;
+}
+.brain-modal .x-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
 @media (max-width: 760px) {
   .shell {
     flex-direction: column;
@@ -846,6 +1012,21 @@ details code {
   aside h2 svg {
     width: 22px;
     height: 22px;
+  }
+  .brain-btn {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    margin: 0 0 0 auto;
+    padding: 8px 12px;
+  }
+  .brain-btn .brain-meta {
+    display: none;
+  }
+  .brain-btn .brain-title {
+    font-size: 13px;
+    white-space: nowrap;
   }
   header {
     padding: 10px 14px;
@@ -877,6 +1058,13 @@ details code {
     border-radius: 16px;
     width: 96vw;
     max-height: 92dvh;
+  }
+  dialog.brain-modal {
+    padding: 20px 16px 16px;
+  }
+  .brain-field textarea {
+    font-size: 15px;
+    min-height: 84px;
   }
   article div {
     width: 64px;

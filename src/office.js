@@ -926,6 +926,7 @@ function applyState(data) {
       if (ab) ab.hidden = true;
     }
     renderTeam();
+    updateBrainBadge();
     if (first) {
       if (state.owner) localStorage.setItem(saved, id + '.' + key);
       input.disabled = false;
@@ -1738,6 +1739,234 @@ function downloadFile(href, name) {
   a.remove();
 }
 
+/* ---------- 공유 뇌 (세컨드브레인) ---------- */
+
+const BRAIN_MAX = 3000;
+const BRAIN_FIELDS = [
+  { key: 'profile', name: 'brainProfile', count: 'brainProfileCount' },
+  { key: 'tasks', name: 'brainTasks', count: 'brainTasksCount' },
+  { key: 'rules', name: 'brainRules', count: 'brainRulesCount' },
+];
+let brainSaving = false;
+let brainStatusTimer = null;
+
+function brainData() {
+  const b = state && state.brain;
+  return b && typeof b === 'object'
+    ? {
+        profile: typeof b.profile === 'string' ? b.profile : '',
+        tasks: typeof b.tasks === 'string' ? b.tasks : '',
+        rules: typeof b.rules === 'string' ? b.rules : '',
+        updatedAt: typeof b.updatedAt === 'number' ? b.updatedAt : 0,
+        updatedBy: typeof b.updatedBy === 'string' ? b.updatedBy : '',
+      }
+    : { profile: '', tasks: '', rules: '', updatedAt: 0, updatedBy: '' };
+}
+
+/* 백엔드 save_brain 권한과 같은 규칙 — 대표(owner)·피클·뮤즈 링크만 편집 가능. */
+function brainEditor() {
+  if (!state) return '';
+  if (state.owner) return '대표';
+  if (state.agent === '피클') return '피클';
+  if (!state.agent && Array.isArray(state.rows)) return '뮤즈';
+  return '';
+}
+
+function brainWho(name) {
+  if (!name) return '알 수 없음';
+  if (name === '대표') return '대표';
+  if (DISPLAY[name]) return displayName(name);
+  if (name === 'PC') return 'PC 키';
+  return name;
+}
+
+function fmtBrainStamp(ms) {
+  if (!ms) return '';
+  return new Date(ms).toLocaleString('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function fmtBrainShort(ms) {
+  if (!ms) return '';
+  return new Date(ms).toLocaleString('ko-KR', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function updateBrainBadge() {
+  const meta = $('#brainMeta');
+  if (!meta) return;
+  if (!state) {
+    meta.textContent = '불러오는 중';
+    return;
+  }
+  const b = brainData();
+  if (!b.updatedAt) {
+    meta.textContent = '아직 비어 있음 · 눌러서 보기';
+    return;
+  }
+  meta.textContent = brainWho(b.updatedBy) + ' · ' + fmtBrainShort(b.updatedAt) + ' 수정';
+}
+
+function updateBrainUpdated() {
+  const el = $('#brainUpdated');
+  if (!el) return;
+  const b = brainData();
+  el.textContent = b.updatedAt
+    ? '마지막 수정 · ' + brainWho(b.updatedBy) + ' · ' + fmtBrainStamp(b.updatedAt)
+    : '마지막 수정 기록이 없습니다.';
+}
+
+function updateBrainCounts() {
+  for (const f of BRAIN_FIELDS) {
+    const ta = document.getElementById(f.name);
+    const c = document.getElementById(f.count);
+    if (!ta || !c) continue;
+    const len = ta.value.length;
+    c.textContent =
+      len.toLocaleString('ko-KR') + ' / ' + BRAIN_MAX.toLocaleString('ko-KR');
+    c.classList.toggle('near', len >= BRAIN_MAX - 150);
+  }
+}
+
+function setBrainStatus(text, isError) {
+  const el = $('#brainStatus');
+  if (!el) return;
+  el.textContent = text || '';
+  el.classList.toggle('error', !!isError);
+  clearTimeout(brainStatusTimer);
+  if (text && !isError) {
+    brainStatusTimer = setTimeout(() => {
+      if (el.textContent === text) el.textContent = '';
+    }, 6000);
+  }
+}
+
+function fillBrain() {
+  const b = brainData();
+  for (const f of BRAIN_FIELDS) {
+    const ta = document.getElementById(f.name);
+    if (ta) ta.value = b[f.key];
+  }
+  updateBrainCounts();
+  updateBrainUpdated();
+}
+
+function renderBrainAccess() {
+  const editor = brainEditor();
+  const canEdit = !!editor;
+  const denied = $('#brainDenied');
+  const save = $('#brainSave');
+  if (denied) {
+    denied.hidden = canEdit;
+    if (!canEdit) {
+      const who = !state
+        ? '연결 전'
+        : state.agent
+          ? displayName(state.agent) + ' 전용 링크'
+          : 'PC 키';
+      denied.textContent =
+        '현재 링크(' +
+        who +
+        ')로는 공유 뇌를 저장할 수 없습니다. 편집은 대표·' +
+        displayName('피클') +
+        '·' +
+        displayName('뮤즈') +
+        ' 링크에서만 됩니다.';
+    }
+  }
+  for (const f of BRAIN_FIELDS) {
+    const ta = document.getElementById(f.name);
+    if (ta) ta.readOnly = !canEdit;
+  }
+  if (save) {
+    save.hidden = !canEdit;
+    save.disabled = !canEdit || brainSaving;
+  }
+  if (!canEdit) {
+    const st = $('#brainStatus');
+    if (st) {
+      st.textContent = '';
+      st.classList.remove('error');
+    }
+  }
+}
+
+function openBrain() {
+  const dialog = $('#brainModal');
+  if (!dialog) return;
+  if (!state) return;
+  setBrainStatus('', false);
+  fillBrain();
+  renderBrainAccess();
+  if (!dialog.open) dialog.showModal();
+}
+
+async function saveBrain() {
+  if (!state || brainSaving) return;
+  if (!brainEditor()) {
+    setBrainStatus('대표·피클·뮤즈 링크에서만 저장할 수 있습니다.', true);
+    return;
+  }
+  const payload = {
+    profile: $('#brainProfile').value.trim(),
+    tasks: $('#brainTasks').value.trim(),
+    rules: $('#brainRules').value.trim(),
+  };
+  brainSaving = true;
+  const save = $('#brainSave');
+  if (save) {
+    save.disabled = true;
+    save.textContent = '저장 중…';
+  }
+  setBrainStatus('', false);
+  try {
+    const data = await post({ id, key, action: 'save_brain', ...payload });
+    if (data && data.problem) {
+      setBrainStatus(data.problem, true);
+      return;
+    }
+    if (data && Array.isArray(data.rows)) applyState(data);
+    if (data && data.brain && typeof data.brain === 'object') {
+      if (!state) state = { brain: data.brain };
+      const prevAt = state.brain && state.brain.updatedAt ? state.brain.updatedAt : 0;
+      const nextAt = typeof data.brain.updatedAt === 'number' ? data.brain.updatedAt : 0;
+      if (nextAt >= prevAt) state.brain = data.brain;
+    }
+    const b = brainData();
+    for (const f of BRAIN_FIELDS) {
+      const ta = document.getElementById(f.name);
+      if (ta) ta.value = b[f.key];
+    }
+    updateBrainCounts();
+    updateBrainUpdated();
+    updateBrainBadge();
+    renderBrainAccess();
+    setBrainStatus('✓ 저장했습니다. 다음 요청부터 4명의 AI가 함께 읽습니다.', false);
+  } catch (e) {
+    const msg =
+      (e && e.problem) || '저장에 실패했습니다. 연결을 확인하고 다시 시도해 주세요.';
+    setBrainStatus(msg, true);
+    if (e && (e.invalid || e.status === 404)) notice(msg);
+  } finally {
+    brainSaving = false;
+    if (save) {
+      save.textContent = '저장하기';
+      save.disabled = !brainEditor();
+    }
+  }
+}
+
 /* ---------- wiring ---------- */
 
 function mount() {
@@ -1745,7 +1974,33 @@ function mount() {
   input.disabled = true;
   $('#send').disabled = true;
   renderTeam();
+  updateBrainBadge();
   startUsagePolling();
+
+  const brainBtn = $('#brainBtn');
+  if (brainBtn) brainBtn.onclick = () => openBrain();
+  const brainModal = $('#brainModal');
+  if (brainModal) {
+    const brainClose = $('#brainClose');
+    if (brainClose) brainClose.onclick = () => brainModal.close();
+    brainModal.addEventListener('click', e => {
+      if (e.target !== brainModal) return;
+      const r = brainModal.getBoundingClientRect();
+      if (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      )
+        brainModal.close();
+    });
+    for (const f of BRAIN_FIELDS) {
+      const ta = document.getElementById(f.name);
+      if (ta) ta.addEventListener('input', updateBrainCounts);
+    }
+    const brainSave = $('#brainSave');
+    if (brainSave) brainSave.onclick = () => saveBrain();
+  }
 
   $('#send').onmousedown = e => e.preventDefault();
   $('#send').onclick = () => submit();
