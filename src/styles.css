@@ -538,6 +538,29 @@ dialog.lightbox img {
   gap: 8px;
   margin-bottom: 6px;
   flex-wrap: wrap;
+  cursor: pointer;
+  user-select: none;
+}
+#statusboard.collapsed .sb-head {
+  margin-bottom: 0;
+}
+#statusboard.collapsed .sb-agents {
+  display: none;
+}
+.sb-toggle,
+.choices-toggle {
+  font-size: 11px;
+  font-weight: 700;
+  color: #395461;
+  background: #eff5f6;
+  border: 1px solid #d2e2e4;
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.toolbar.collapsed #choices {
+  display: none;
 }
 .sb-title {
   font-size: 12px;

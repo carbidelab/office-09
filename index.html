@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261219g" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261219h" />
   </head>
   <body>
     <div id="app">
@@ -31,10 +31,11 @@
             ><button id="invite" hidden><i data-lucide="link"></i> 연결</button>
           </header>
           <section id="statusboard" aria-label="커넥터·AI 응답 상태" hidden>
-            <div class="sb-head">
+            <div class="sb-head" id="sbHead" role="button" tabindex="0" aria-expanded="true">
               <b class="sb-title">응답 상태</b>
               <span id="sbSummary" class="sb-summary"></span>
               <span id="sbConnector" class="sb-connector"></span>
+              <span id="sbToggle" class="sb-toggle">접기 ▴</span>
             </div>
             <div id="sbAgents" class="sb-agents"></div>
           </section>
@@ -51,10 +52,11 @@
           <section id="feed" aria-live="polite"></section>
           <div id="notice" role="alert"></div>
           <form autocomplete="off">
-            <div class="toolbar">
+            <div class="toolbar" id="mentionToolbar">
               <button id="mentionBtn" type="button" hidden aria-haspopup="listbox" aria-expanded="false">
                 <i data-lucide="at-sign"></i>멘션
               </button>
+              <button id="choicesToggle" type="button" class="choices-toggle" hidden aria-expanded="true">접기 ▾</button>
               <div id="choices"></div>
             </div>
             <div id="attachPreview" class="attach-preview" hidden></div>
@@ -167,6 +169,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261219g"></script>
+    <script type="module" src="./src/office.js?v=20261219h"></script>
   </body>
 </html>

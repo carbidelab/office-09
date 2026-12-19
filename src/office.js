@@ -826,6 +826,49 @@ function paintStatusBoard() {
   }
 }
 
+const SB_COLLAPSE_KEY = 'office09_sb_collapsed';
+
+function getStatusCollapsed() {
+  try {
+    const saved = localStorage.getItem(SB_COLLAPSE_KEY);
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+  } catch {}
+  return MOBILE_MEDIA.matches;
+}
+
+function applyStatusCollapsed(collapsed) {
+  const board = $('#statusboard');
+  const head = $('#sbHead');
+  const toggle = $('#sbToggle');
+  if (!board) return;
+  board.classList.toggle('collapsed', collapsed);
+  if (head) head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  if (toggle) toggle.textContent = collapsed ? '펼치기 ▾' : '접기 ▴';
+}
+
+function initStatusToggle() {
+  const head = $('#sbHead');
+  if (!head || head.dataset.bound) return;
+  head.dataset.bound = '1';
+  const flip = () => {
+    const board = $('#statusboard');
+    if (!board) return;
+    const next = !board.classList.contains('collapsed');
+    applyStatusCollapsed(next);
+    try {
+      localStorage.setItem(SB_COLLAPSE_KEY, next ? '1' : '0');
+    } catch {}
+  };
+  head.addEventListener('click', flip);
+  head.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      flip();
+    }
+  });
+}
+
 function renderStatusBoard() {
   const board = $('#statusboard');
   if (!board) return;
@@ -833,6 +876,8 @@ function renderStatusBoard() {
     resetStatusBoard();
     return;
   }
+  initStatusToggle();
+  applyStatusCollapsed(getStatusCollapsed());
   board.hidden = false;
   paintStatusBoard();
   if (!sbTimer) sbTimer = setInterval(paintStatusBoard, 1000);
@@ -986,6 +1031,34 @@ function choices() {
   });
   $('#invite').hidden = !state.owner;
   $('#mentionBtn').hidden = !state.owner;
+  const ct = $('#choicesToggle');
+  if (ct) {
+    ct.hidden = !state.owner;
+    if (!ct.dataset.bound) {
+      ct.dataset.bound = '1';
+      const applyChoices = (col) => {
+        const tb = $('#mentionToolbar');
+        if (tb) tb.classList.toggle('collapsed', col);
+        ct.setAttribute('aria-expanded', col ? 'false' : 'true');
+        ct.textContent = col ? '멘션 칩 ▾' : '칩 접기 ▴';
+      };
+      let initCol = MOBILE_MEDIA.matches;
+      try {
+        const sv = localStorage.getItem('office09_choices_collapsed');
+        if (sv === '1') initCol = true;
+        else if (sv === '0') initCol = false;
+      } catch {}
+      applyChoices(initCol);
+      ct.onclick = () => {
+        const tb = $('#mentionToolbar');
+        const next = !(tb && tb.classList.contains('collapsed'));
+        applyChoices(next);
+        try {
+          localStorage.setItem('office09_choices_collapsed', next ? '1' : '0');
+        } catch {}
+      };
+    }
+  }
   const ab = $('#attachBtn');
   if (ab) ab.hidden = !state.owner;
   if (state.owner) {
