@@ -1741,7 +1741,7 @@ function downloadFile(href, name) {
 
 /* ---------- 공유 뇌 (세컨드브레인) ---------- */
 
-const BRAIN_MAX = 3000;
+const BRAIN_MAX = 5000;
 const BRAIN_FIELDS = [
   { key: 'profile', name: 'brainProfile', count: 'brainProfileCount' },
   { key: 'tasks', name: 'brainTasks', count: 'brainTasksCount' },
