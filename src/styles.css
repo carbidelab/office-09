@@ -389,11 +389,11 @@ em {
 .meta {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-wrap: wrap;
-  margin-bottom: 4px;
-  font-size: 12px;
-  color: #627481;
+  margin-bottom: 3px;
+  font-size: 11.5px;
+  color: #526b78;
   line-height: 1.4;
 }
 .row.self .meta {
@@ -405,14 +405,16 @@ em {
   color: #17283a;
 }
 .meta time {
-  font-size: 11.5px;
-  color: #78909b;
+  font-size: 11px;
+  color: #55707c;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .bubble {
   background: #ffffff;
   border: 1px solid #dde6e9;
   padding: 10px 14px;
+  color: #16242b;
   border-radius: 4px 16px 16px 16px;
   white-space: pre-wrap;
   word-break: break-word;
@@ -541,8 +543,33 @@ dialog.lightbox img {
   cursor: pointer;
   user-select: none;
 }
+#statusboard.collapsed {
+  padding: 0 4px 0 12px;
+  border-radius: 999px;
+}
 #statusboard.collapsed .sb-head {
   margin-bottom: 0;
+  flex-wrap: nowrap;
+  min-height: 34px;
+  gap: 6px;
+}
+#statusboard.collapsed .sb-title {
+  flex-shrink: 0;
+}
+#statusboard.collapsed .sb-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #395461;
+}
+#statusboard.collapsed .sb-connector {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+#statusboard.collapsed .sb-toggle {
+  flex-shrink: 0;
 }
 #statusboard.collapsed .sb-agents {
   display: none;
@@ -671,17 +698,37 @@ dialog.lightbox img {
     transition: none;
   }
 }
+/* 일회성 안내는 대화창을 밀지 않는 상단 토스트로 띄운다(성공 안내는 JS에서 2.5초 뒤 자동 닫힘). */
 #notice:not(:empty) {
-  margin: 0 5% 8px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  position: fixed;
+  left: 50%;
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  max-width: min(92vw, 520px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 14px;
   background: #fff1e6;
-  color: #8a4b12;
-  font-size: 13px;
+  border: 1px solid #f3d2b2;
+  color: #7c400d;
+  box-shadow: 0 8px 24px rgba(23, 40, 58, 0.18);
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1.45;
-  flex-shrink: 0;
+  text-align: center;
+  pointer-events: none;
+  animation: notice-pop 0.18s ease-out;
+}
+@keyframes notice-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
 }
 form {
+  position: relative;
   background: white;
   border-top: 1px solid #dde6e9;
   padding: 10px 5% calc(12px + env(safe-area-inset-bottom));
@@ -865,11 +912,17 @@ form.dragover .input {
   font-weight: 500;
   cursor: default;
 }
+/* 화면에 보이던 하단 안내문은 제거. 스크린리더용으로만 남긴다. */
 #hint {
-  font-size: 12px;
-  color: #627481;
-  min-height: 18px;
-  padding: 0 4px;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 dialog {
@@ -1145,7 +1198,7 @@ dialog.brain-modal h2 {
   }
   aside {
     width: 100%;
-    padding: 9px 14px;
+    padding: 5px 12px;
     flex-direction: row;
     align-items: center;
     gap: 8px;
@@ -1158,37 +1211,64 @@ dialog.brain-modal h2 {
     display: none;
   }
   aside h2 {
-    font-size: 17px;
+    font-size: 15.5px;
+    gap: 6px;
   }
   aside h2 svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
   .brain-btn {
     flex-direction: row;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     width: auto;
     margin: 0 0 0 auto;
-    padding: 8px 12px;
+    min-height: 32px;
+    padding: 5px 10px;
+    border-radius: 10px;
   }
   .brain-btn .brain-meta {
     display: none;
   }
   .brain-btn .brain-title {
-    font-size: 13px;
+    font-size: 12.5px;
     white-space: nowrap;
   }
+  /* 헤더: 제목·실시간 시각·버튼을 한 줄로 압축 */
   header {
-    padding: 10px 14px;
-    font-size: 17px;
+    padding: 6px 12px;
+    font-size: 16px;
+    gap: 6px;
+  }
+  header div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+  header sub {
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  header button {
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 13px;
+    border-radius: 10px;
   }
   #guidebar {
     margin: 8px 12px 0;
   }
   #statusboard {
-    margin: 8px 12px 0;
+    margin: 6px 10px 0;
     padding: 7px 8px 8px;
+  }
+  #statusboard.collapsed {
+    margin: 6px 10px 0;
+    padding: 0 4px 0 12px;
   }
   .sb-agents {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1197,22 +1277,60 @@ dialog.brain-modal h2 {
     margin-left: 0;
   }
   #feed {
-    padding: 14px 12px;
-    gap: 14px;
+    padding: 10px 10px 12px;
+    gap: 12px;
+  }
+  #feed .bubble {
+    font-size: 16px;
+    line-height: 1.55;
+    padding: 9px 12px;
   }
   #notice:not(:empty) {
-    margin: 0 12px 8px;
+    bottom: calc(112px + env(safe-area-inset-bottom));
   }
   form {
-    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  #mentionBtn,
+  #choices button {
+    min-height: 30px;
+    padding: 4px 10px;
+    font-size: 12.5px;
+  }
+  #mentionBtn svg {
+    width: 13px;
+    height: 13px;
   }
   .row > div {
-    max-width: 82%;
+    max-width: 86%;
   }
   .row em {
+    width: 28px;
+    height: 28px;
+    border-radius: 10px;
+    font-size: 12px;
+  }
+  .row {
+    gap: 8px;
+  }
+  .meta strong {
+    font-size: 12.5px;
+  }
+  .input {
+    padding: 5px 5px 5px 7px;
+    border-radius: 14px;
+  }
+  #send {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    border-radius: 11px;
+  }
+  #attachBtn {
     width: 32px;
     height: 32px;
-    border-radius: 11px;
+    min-width: 32px;
   }
   dialog {
     padding: 20px 16px;

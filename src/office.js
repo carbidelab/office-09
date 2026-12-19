@@ -371,8 +371,21 @@ let menuIndex = 0;
 let menuChoices = [];
 let pendingImage = null;
 
-const notice = t => {
-  $('#notice').textContent = t || '';
+let noticeTimer = null;
+const notice = (t, ms) => {
+  const el = $('#notice');
+  if (!el) return;
+  if (noticeTimer) {
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
+  }
+  el.textContent = t || '';
+  if (t && ms) {
+    noticeTimer = setTimeout(() => {
+      noticeTimer = null;
+      el.textContent = '';
+    }, ms);
+  }
 };
 
 function mention(value) {
@@ -802,25 +815,31 @@ function paintStatusBoard() {
     if (stateEl && stateEl.textContent !== s.text) stateEl.textContent = s.text;
   }
   const sum = $('#sbSummary');
+  const compact = board.classList.contains('collapsed');
   if (sum) {
-    sum.textContent = totalReq
-      ? '최근 1시간 요청 ' +
-        totalReq +
-        ' · 응답 ' +
-        (totalReq - totalPending) +
-        ' · 대기 ' +
-        totalPending
+    const full = totalReq
+      ? '최근 1시간 요청 ' + totalReq + ' · 응답 ' + (totalReq - totalPending) + ' · 대기 ' + totalPending
       : '최근 1시간 요청 없음';
+    sum.textContent = totalReq
+      ? compact
+        ? '요청 ' + totalReq + ' · 응답 ' + (totalReq - totalPending) + ' · 대기 ' + totalPending
+        : full
+      : compact
+        ? '요청 없음'
+        : full;
+    sum.title = full;
   }
   const conn = $('#sbConnector');
   if (conn) {
     const last = connectorLastActivity(rows);
     if (!last) {
-      conn.textContent = '커넥터 응답 기록 없음';
+      conn.textContent = compact ? '커넥터 기록 없음' : '커넥터 응답 기록 없음';
       conn.classList.add('stale');
     } else {
       conn.textContent =
-        (working ? '처리 중 · ' : '') + '커넥터 응답 ' + agoText(last, now);
+        (working ? '처리 중 · ' : '') +
+        (compact ? '커넥터 ' : '커넥터 응답 ') +
+        agoText(last, now);
       conn.classList.toggle('stale', now - last > 10 * 60 * 1000);
     }
   }
@@ -843,8 +862,14 @@ function applyStatusCollapsed(collapsed) {
   const toggle = $('#sbToggle');
   if (!board) return;
   board.classList.toggle('collapsed', collapsed);
-  if (head) head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  if (toggle) toggle.textContent = collapsed ? '펼치기 ▾' : '접기 ▴';
+  if (head) {
+    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    head.title = collapsed ? '눌러서 응답 상태 펼치기' : '눌러서 응답 상태 접기';
+  }
+  if (toggle) {
+    const arrow = collapsed ? '▾' : '▴';
+    toggle.textContent = MOBILE_MEDIA.matches ? arrow : (collapsed ? '펼치기 ' : '접기 ') + arrow;
+  }
 }
 
 function initStatusToggle() {
@@ -859,6 +884,7 @@ function initStatusToggle() {
     try {
       localStorage.setItem(SB_COLLAPSE_KEY, next ? '1' : '0');
     } catch {}
+    paintStatusBoard();
   };
   head.addEventListener('click', flip);
   head.addEventListener('keydown', (e) => {
@@ -1069,6 +1095,19 @@ function choices() {
   }
 }
 
+/* 메타줄 시간: 오늘 메시지는 HH:MM, 다른 날은 M.D HH:MM */
+function msgTime(at) {
+  const d = new Date(at);
+  const n = new Date();
+  const p = v => String(v).padStart(2, '0');
+  const hm = p(d.getHours()) + ':' + p(d.getMinutes());
+  const same =
+    d.getFullYear() === n.getFullYear() &&
+    d.getMonth() === n.getMonth() &&
+    d.getDate() === n.getDate();
+  return same ? hm : d.getMonth() + 1 + '.' + d.getDate() + ' ' + hm;
+}
+
 function render() {
   if (!state) return;
   const rows = state.rows || [];
@@ -1141,16 +1180,8 @@ function render() {
             ? ' · ' + displayName('뮤즈') + ' 전달'
             : '');
     const time = document.createElement('time');
-    time.textContent =
-      '#' +
-      m.num +
-      '  ' +
-      new Date(m.at).toLocaleString('ko-KR', {
-        month: 'numeric',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+    time.textContent = '#' + m.num + ' · ' + msgTime(m.at);
+    time.dateTime = new Date(m.at).toISOString();
     meta.append(strong, time);
     const latency = latencyFor(m, rows);
     if (latency) {
@@ -2642,10 +2673,7 @@ async function boot() {
     if (res.ok) {
       if (state && state.owner) {
         localStorage.setItem(saved, id + '.' + key);
-        if (fromHash)
-          notice(
-            '기존 방을 불러왔습니다. 이 브라우저에 저장되어 다음부터는 주소만 열면 바로 열립니다.'
-          );
+        if (fromHash) notice('기존 방을 불러왔습니다.', 2500);
       }
       startPolling();
     } else if (res.expired) {
