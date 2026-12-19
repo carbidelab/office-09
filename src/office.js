@@ -148,7 +148,7 @@ function targetKeys(content) {
   return out;
 }
 function appendMention(value, name) {
-  const s = String(value || '').replace(/\s+$/u, '');
+  const s = String(value || '').replace(/[ \t]+$/u, '');
   return (s ? s + ' ' : '') + '@' + name + ' ';
 }
 function removeMention(value, name) {
@@ -616,10 +616,33 @@ function syncBadgeTimer() {
   }
 }
 
+/* 모바일(좁은 화면 또는 터치 기기): Enter=줄바꿈, 전송은 전송 버튼으로만 */
+const MOBILE_MEDIA =
+  typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 760px), (pointer: coarse)')
+    : { matches: false };
+const mobileComposer = () => !!MOBILE_MEDIA.matches;
+const MAX_INPUT_LINES = 6;
+
+function syncEnterKeyHint() {
+  input.setAttribute('enterkeyhint', mobileComposer() ? 'enter' : 'send');
+}
+
+function applyComposerMode() {
+  syncEnterKeyHint();
+  autoGrow();
+}
+
 function autoGrow() {
   input.style.height = 'auto';
-  const h = Math.min(input.scrollHeight, 140);
-  input.style.height = Math.max(h, 28) + 'px';
+  const cs = getComputedStyle(input);
+  const line = parseFloat(cs.lineHeight) || 24;
+  const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const single = Math.ceil(line + pad);
+  const max = Math.ceil(line * MAX_INPUT_LINES + pad);
+  const h = Math.min(input.scrollHeight, max);
+  input.style.height = Math.max(h, single) + 'px';
+  input.style.overflowY = input.scrollHeight > max ? 'auto' : 'hidden';
 }
 
 function keepFocus(toEnd) {
@@ -1986,6 +2009,11 @@ async function saveBrain() {
 
 function mount() {
   paintIcons(document);
+  applyComposerMode();
+  if (typeof MOBILE_MEDIA.addEventListener === 'function')
+    MOBILE_MEDIA.addEventListener('change', applyComposerMode);
+  else if (typeof MOBILE_MEDIA.addListener === 'function')
+    MOBILE_MEDIA.addListener(applyComposerMode);
   input.disabled = true;
   $('#send').disabled = true;
   renderTeam();
@@ -2106,6 +2134,7 @@ function mount() {
   });
   input.addEventListener('keydown', e => {
     const composing = e.isComposing || e.keyCode === 229 || e.key === 'Process';
+    const mobile = mobileComposer();
     if (menuOpen) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -2122,7 +2151,8 @@ function mount() {
         closeMenu();
         return;
       }
-      if ((e.key === 'Tab' || e.key === 'Enter') && !composing) {
+      /* 모바일에서는 Enter가 줄바꿈이어야 하므로 멘션 확정은 Tab(또는 항목 탭)으로만 */
+      if ((e.key === 'Tab' || (e.key === 'Enter' && !mobile)) && !composing) {
         if (menuChoices.length) {
           e.preventDefault();
           const pick =
@@ -2132,9 +2162,12 @@ function mount() {
         }
       }
     }
-    if (e.key === 'Enter' && !e.shiftKey && !composing) {
-      e.preventDefault();
-      submit();
+    if (e.key === 'Enter' && !composing) {
+      if (mobile) return; /* 줄바꿈 허용 · 전송은 오른쪽 전송 버튼으로만 */
+      if (!e.shiftKey) {
+        e.preventDefault();
+        submit();
+      }
     }
   });
 
