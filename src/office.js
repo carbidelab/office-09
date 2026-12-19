@@ -1862,6 +1862,19 @@ function fillBrain() {
   updateBrainUpdated();
 }
 
+/* 내용 길이에 맞춰 텍스트영역 높이를 늘린다(대화창 닫힘 상태에서는 무시). */
+function autoSizeBrain(ta) {
+  if (!ta) return;
+  ta.style.height = 'auto';
+  const cap = Math.max(110, Math.min(150, Math.round(window.innerHeight * 0.26)));
+  const h = Math.min(Math.max(ta.scrollHeight + 2, 84), cap);
+  ta.style.height = h + 'px';
+}
+
+function autoSizeBrainAll() {
+  for (const f of BRAIN_FIELDS) autoSizeBrain(document.getElementById(f.name));
+}
+
 function renderBrainAccess() {
   const editor = brainEditor();
   const canEdit = !!editor;
@@ -1910,6 +1923,7 @@ function openBrain() {
   fillBrain();
   renderBrainAccess();
   if (!dialog.open) dialog.showModal();
+  autoSizeBrainAll();
 }
 
 async function saveBrain() {
@@ -1952,6 +1966,7 @@ async function saveBrain() {
     updateBrainUpdated();
     updateBrainBadge();
     renderBrainAccess();
+    autoSizeBrainAll();
     setBrainStatus('✓ 저장했습니다. 다음 요청부터 4명의 AI가 함께 읽습니다.', false);
   } catch (e) {
     const msg =
@@ -1996,7 +2011,11 @@ function mount() {
     });
     for (const f of BRAIN_FIELDS) {
       const ta = document.getElementById(f.name);
-      if (ta) ta.addEventListener('input', updateBrainCounts);
+      if (ta)
+        ta.addEventListener('input', () => {
+          updateBrainCounts();
+          autoSizeBrain(ta);
+        });
     }
     const brainSave = $('#brainSave');
     if (brainSave) brainSave.onclick = () => saveBrain();

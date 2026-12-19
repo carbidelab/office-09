@@ -912,7 +912,8 @@ dialog.brain-modal h2 {
 .brain-field textarea {
   display: block;
   width: 100%;
-  min-height: 92px;
+  min-height: 84px;
+  height: auto;
   max-height: 38vh;
   resize: vertical;
   border: 1px solid #cadae0;
