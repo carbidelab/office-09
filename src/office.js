@@ -1174,11 +1174,12 @@ async function poll() {
     return;
   }
   pollBusy = true;
-  const res = await action('read', {}, { quiet: failCount > 0 });
+  const res = await action('read', {}, { quiet: true });
   pollBusy = false;
   if (res.ok) {
     failCount = 0;
-    if (netNotice) {
+    const nEl = $('#notice');
+    if (netNotice || (nEl && nEl.textContent.includes('연결'))) {
       netNotice = false;
       notice('');
     }
