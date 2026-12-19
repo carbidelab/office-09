@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261219i" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261219j" />
   </head>
   <body>
     <div id="app">
@@ -26,6 +26,7 @@
         <main>
           <header>
             <div><b>업무 대화방</b><sub id="sync">연결 중</sub></div>
+            <button id="artBtn" type="button" aria-haspopup="dialog" hidden aria-label="결과물함 열기">📦 결과물함 <b id="artCount" class="art-count">0</b></button>
             <button id="refresh" aria-label="새로고침">
               <i data-lucide="refresh-cw"></i></button
             ><button id="invite" hidden><i data-lucide="link"></i> 연결</button>
@@ -56,6 +57,7 @@
               <button id="mentionBtn" type="button" hidden aria-haspopup="listbox" aria-expanded="false">
                 <i data-lucide="at-sign"></i>멘션
               </button>
+              <button id="orchBtn" type="button" class="orch-btn" hidden>🎯 총괄 실행</button>
               <button id="choicesToggle" type="button" class="choices-toggle" hidden aria-expanded="true">접기 ▾</button>
               <div id="choices"></div>
             </div>
@@ -137,38 +139,120 @@
         <p class="brain-lead">
           4명의 AI(덩곰쿤·두둥·두둥2·두둥3)가 매번 함께 읽는 공통 기억입니다.
         </p>
-        <p id="brainUpdated" class="brain-updated">마지막 수정 · 확인 중</p>
-        <div id="brainDenied" class="brain-denied" role="note" hidden></div>
-        <label class="brain-field" for="brainProfile">
-          <span class="brain-label"
-            ><span>👤 나 (대표·사업·톤)</span
-            ><span class="brain-count" id="brainProfileCount">0 / 5,000</span></span
-          >
-          <textarea id="brainProfile" rows="4" maxlength="5000" spellcheck="false"></textarea>
-        </label>
-        <label class="brain-field" for="brainTasks">
-          <span class="brain-label"
-            ><span>📌 하는 일 (진행 중·우선순위)</span
-            ><span class="brain-count" id="brainTasksCount">0 / 5,000</span></span
-          >
-          <textarea id="brainTasks" rows="5" maxlength="5000" spellcheck="false"></textarea>
-        </label>
-        <label class="brain-field" for="brainRules">
-          <span class="brain-label"
-            ><span>📏 공통 규칙 (금지·원칙)</span
-            ><span class="brain-count" id="brainRulesCount">0 / 5,000</span></span
-          >
-          <textarea id="brainRules" rows="4" maxlength="5000" spellcheck="false"></textarea>
-        </label>
+        <div class="modal-tabs" role="tablist" aria-label="공유 뇌 메뉴">
+          <button type="button" class="modal-tab active" role="tab" aria-selected="true" data-tab="brain">🧠 공유 뇌</button>
+          <button type="button" class="modal-tab" role="tab" aria-selected="false" data-tab="decision">🗂 결정 기록 <b id="decCount" class="tab-count">0</b></button>
+          <button type="button" class="modal-tab" role="tab" aria-selected="false" data-tab="wiki">📚 분야별 위키 <b id="wikiCount" class="tab-count">0</b></button>
+        </div>
+        <section id="brainPane" class="tab-pane">
+          <p id="brainUpdated" class="brain-updated">마지막 수정 · 확인 중</p>
+          <div id="brainDenied" class="brain-denied" role="note" hidden></div>
+          <label class="brain-field" for="brainProfile">
+            <span class="brain-label"
+              ><span>👤 나 (대표·사업·톤)</span
+              ><span class="brain-count" id="brainProfileCount">0 / 5,000</span></span
+            >
+            <textarea id="brainProfile" rows="4" maxlength="5000" spellcheck="false"></textarea>
+          </label>
+          <label class="brain-field" for="brainTasks">
+            <span class="brain-label"
+              ><span>📌 하는 일 (진행 중·우선순위)</span
+              ><span class="brain-count" id="brainTasksCount">0 / 5,000</span></span
+            >
+            <textarea id="brainTasks" rows="5" maxlength="5000" spellcheck="false"></textarea>
+          </label>
+          <label class="brain-field" for="brainRules">
+            <span class="brain-label"
+              ><span>📏 공통 규칙 (금지·원칙)</span
+              ><span class="brain-count" id="brainRulesCount">0 / 5,000</span></span
+            >
+            <textarea id="brainRules" rows="4" maxlength="5000" spellcheck="false"></textarea>
+          </label>
+          <div class="brain-foot">
+            <button id="brainSave" type="button">저장하기</button>
+            <span id="brainStatus" role="status"></span>
+          </div>
+        </section>
+        <section id="decisionPane" class="tab-pane" hidden>
+          <p class="brain-lead">
+            날짜·결정·이유를 함께 남겨 같은 논의를 반복하지 않습니다. AI도 공유 뇌와 함께 읽습니다.
+          </p>
+          <div class="dec-form">
+            <input id="decDate" type="date" aria-label="결정 날짜" />
+            <input id="decDecision" type="text" maxlength="300" placeholder="결정 내용 (한 줄)" aria-label="결정 내용" />
+            <textarea id="decReason" rows="2" maxlength="1000" placeholder="결정 이유 (왜 이렇게 정했는지)" aria-label="결정 이유"></textarea>
+            <div class="dec-form-foot">
+              <button id="decAdd" type="button">결정 기록 추가</button>
+              <span id="decStatus" role="status"></span>
+            </div>
+          </div>
+          <div id="decList" class="dec-list"></div>
+        </section>
+        <section id="wikiPane" class="tab-pane" hidden>
+          <p class="brain-lead">
+            공유 뇌(5,000자)의 한계를 보완하는 분야별 누적 지식입니다. AI가 <code>[위키:분야]</code> 태그로 정리·누적하고 사람이 직접 편집합니다.
+          </p>
+          <div id="wikiTabs" class="wiki-tabs"></div>
+          <div class="wiki-add">
+            <input id="wikiNewTopic" type="text" maxlength="30" placeholder="새 분야 이름 (예: 미확인 추적)" aria-label="새 분야 이름" />
+            <button id="wikiNewBtn" type="button">새 분야</button>
+          </div>
+          <div id="wikiMeta" class="wiki-meta">분야를 선택하거나 새 분야를 추가하세요.</div>
+          <textarea id="wikiContent" class="wiki-content" rows="8" maxlength="20000" spellcheck="false" aria-label="분야별 위키 내용" placeholder="분야 지식 내용을 적으세요."></textarea>
+          <div class="wiki-foot">
+            <span id="wikiCharCount" class="brain-count">0 / 20,000</span>
+            <button id="wikiSave" type="button">저장</button>
+            <button id="wikiDelete" type="button" class="danger" hidden>분야 삭제</button>
+            <span id="wikiStatus" role="status"></span>
+          </div>
+        </section>
+      </dialog>
+      <dialog id="artifactModal" class="brain-modal artifact-modal" aria-labelledby="artTitle">
+        <button id="artClose" class="x-btn" type="button" aria-label="닫기">
+          <i data-lucide="x"></i>
+        </button>
+        <h2 id="artTitle">📦 결과물함 <span class="brain-sub">(최신순)</span></h2>
+        <p class="brain-lead">
+          완성된 산출물만 모아 봅니다. <b>[산출물]</b>·<b>#결과물</b> 태그가 붙은 답변은 자동 저장되고, 메시지의 <b>📌 담기</b>로 직접 담을 수 있습니다.
+        </p>
+        <p id="artStatus" class="modal-status" role="status"></p>
+        <div id="artList" class="art-list"></div>
+        <h3 class="art-sub">결과물 후보 <span class="art-hint">코드블록·긴 초안 자동 감지</span></h3>
+        <div id="artCand" class="art-list"></div>
+      </dialog>
+      <dialog id="orchDialog" class="brain-modal orch-modal" aria-labelledby="orchTitle">
+        <button id="orchClose" class="x-btn" type="button" aria-label="닫기">
+          <i data-lucide="x"></i>
+        </button>
+        <h2 id="orchTitle">🎯 총괄 실행 <span class="brain-sub">한 줄 지시 자동 분배</span></h2>
+        <p class="brain-lead">
+          한 줄로 지시하면 총괄(두둥·피클)이 역할별로 나눠 두둥3(Gemini)·두둥2(GPT)·덩곰쿤(뮤즈)에게 위임하고, 결과를 모아 <b>[DONE]</b> 요약을 올립니다.
+        </p>
+        <textarea id="orchInput" class="orch-input" rows="3" maxlength="600" placeholder="예: 신우정밀 유튜브 릴스 3개 기획하고 대본까지" aria-label="총괄 지시 한 줄"></textarea>
+        <div id="orchExamples" class="orch-examples">
+          <button type="button" data-example="신우정밀 인스타 홍보 문구 3안 만들고 검수까지">인스타 문구 3안+검수</button>
+          <button type="button" data-example="당근카페 2호점 이번 주 글 주제 5개 조사하고 1편 초안까지">당근카페 주제 조사+초안</button>
+          <button type="button" data-example="부업 무로그인 경품 응모처 5곳 조사해서 정리">경품 응모처 조사</button>
+        </div>
+        <div class="orch-guide">
+          <b>역할 분배</b>
+          <ul>
+            <li><em class="c3">3</em> 두둥3(Gemini) — 고속 리서치·요약·초안</li>
+            <li><em class="c2">2</em> 두둥2(GPT) — 전략기획·개발·논리 검수</li>
+            <li><em class="c0">덩</em> 덩곰쿤(뮤즈) — PC 실무·로컬 실행·최종 검수</li>
+            <li><em class="c1">두</em> 총괄(피클) — 분해·위임·<b>[DONE]</b> 요약</li>
+          </ul>
+          <p>검수 루프 · [검수요청] → [반려]/[수정필요] → 재수정 → 최대 4단계(hop 4) 뒤 자동 종료, [통과]/[DONE]이면 즉시 종료</p>
+        </div>
         <div class="brain-foot">
-          <button id="brainSave" type="button">저장하기</button>
-          <span id="brainStatus" role="status"></span>
+          <button id="orchRun" type="button">분배 시작</button>
+          <span id="orchStatus" role="status"></span>
         </div>
       </dialog>
       <dialog id="lightbox" class="lightbox" aria-label="첨부 이미지 크게 보기">
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261219i"></script>
+    <script type="module" src="./src/office.js?v=20261219j"></script>
   </body>
 </html>

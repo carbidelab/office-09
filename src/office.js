@@ -93,6 +93,7 @@ const MENTION_ALIASES = {
   뮤즈: '뮤즈',
   두둥: '피클',
   피클: '피클',
+  총괄: '피클',
   두둥2: 'GPT',
   지피티: 'GPT',
   gpt: 'GPT',
@@ -1057,6 +1058,8 @@ function choices() {
   });
   $('#invite').hidden = !state.owner;
   $('#mentionBtn').hidden = !state.owner;
+  const ob = $('#orchBtn');
+  if (ob) ob.hidden = !state.owner;
   const ct = $('#choicesToggle');
   if (ct) {
     ct.hidden = !state.owner;
@@ -1190,6 +1193,23 @@ function render() {
       lb.textContent = latency;
       meta.append(lb);
     }
+    if (typeof m.hop === 'number' && m.hop >= 1) {
+      const hb = document.createElement('span');
+      hb.className = 'hop-badge' + (m.hop > 4 ? ' over' : '');
+      hb.textContent = m.hop > 4 ? '릴레이 끝' : '릴레이 ' + m.hop + '/4';
+      hb.title =
+        m.hop > 4
+          ? '릴레이 상한(hop 4)을 넘어 더 이상 다른 AI로 전달되지 않습니다.'
+          : 'AI 협업 릴레이 ' + m.hop + '단계 (최대 4단계, [통과]/[DONE]이면 종료)';
+      meta.append(hb);
+    }
+    if (m.orchestrator) {
+      const ob = document.createElement('span');
+      ob.className = 'orch-badge';
+      ob.textContent = '🎯 총괄';
+      ob.title = '총괄(두둥·피클)이 역할별로 나눠 위임하는 지시입니다.';
+      meta.append(ob);
+    }
     if (state.owner && m.who === '대표') {
       const bs = badgesFor(m, rows);
       if (bs.length) {
@@ -1217,6 +1237,28 @@ function render() {
         }
         meta.append(wrap);
       }
+    }
+    if (
+      state.owner &&
+      m.who !== '대표' &&
+      typeof m.content === 'string' &&
+      m.content.trim().length >= 40
+    ) {
+      const pinned = (state.artifacts || []).some(a => a.num === m.num);
+      const pb = document.createElement('button');
+      pb.type = 'button';
+      pb.className = 'pin-btn' + (pinned ? ' pinned' : '');
+      pb.disabled = pinned;
+      pb.title = pinned ? '결과물함에 담김' : '결과물함에 담기';
+      pb.setAttribute('aria-label', pb.title);
+      pb.textContent = pinned ? '📌 담김' : '📌 담기';
+      pb.onmousedown = e => e.preventDefault();
+      pb.onclick = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        pinMessage(m);
+      };
+      meta.append(pb);
     }
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
@@ -1276,6 +1318,7 @@ function applyState(data) {
     }
     renderTeam();
     updateBrainBadge();
+    updateArtBadge();
     renderStatusBoard();
     if (first) {
       if (state.owner) localStorage.setItem(saved, id + '.' + key);
@@ -1365,6 +1408,10 @@ function disconnect() {
   pendingImage = null;
   renderAttachPreview();
   $('#attachBtn').hidden = true;
+  const artBtnOff = $('#artBtn');
+  if (artBtnOff) artBtnOff.hidden = true;
+  const orchBtnOff = $('#orchBtn');
+  if (orchBtnOff) orchBtnOff.hidden = true;
   renderTeam();
   closeMenu();
 }
@@ -1416,6 +1463,10 @@ async function createRoom() {
   $('#send').disabled = true;
   $('#invite').hidden = true;
   $('#mentionBtn').hidden = true;
+  const abC = $('#artBtn');
+  if (abC) abC.hidden = true;
+  const obC = $('#orchBtn');
+  if (obC) obC.hidden = true;
   $('#choices').replaceChildren();
   closeMenu();
   feed.replaceChildren();
@@ -1461,6 +1512,10 @@ async function recoverExpired(source, deadPair) {
   $('#send').disabled = true;
   $('#invite').hidden = true;
   $('#mentionBtn').hidden = true;
+  const abR = $('#artBtn');
+  if (abR) abR.hidden = true;
+  const obR = $('#orchBtn');
+  if (obR) obR.hidden = true;
   $('#choices').replaceChildren();
   closeMenu();
   renderTeam();
@@ -1536,7 +1591,11 @@ async function poll() {
 async function submit() {
   if (!state || busy) return;
   if (menuOpen) closeMenu();
-  const content = normalizeMentions(message(input.value, selected, !!pendingImage));
+  const hadOrch = /(^|\s)@총괄(?=\s|$)/u.test(input.value);
+  const content = withOrchTag(
+    normalizeMentions(message(input.value, selected, !!pendingImage)),
+    hadOrch
+  );
   if (!content.trim()) {
     updateComposer();
     return;
@@ -2278,6 +2337,11 @@ function openBrain() {
   renderBrainAccess();
   if (!dialog.open) dialog.showModal();
   autoSizeBrainAll();
+  setModalTab('brain');
+  const dd = $('#decDate');
+  if (dd && !dd.value) dd.value = todayStr();
+  renderDecisions();
+  updateModalBadges();
 }
 
 async function saveBrain() {
@@ -2336,6 +2400,579 @@ async function saveBrain() {
   }
 }
 
+/* ---------- 결과물함(Artifacts) ---------- */
+
+let artFull = [];
+let artSeq = 0;
+let artStatusTimer = null;
+let decStatusTimer = null;
+let wikiStatusTimer = null;
+let wikiFull = [];
+let wikiSelId = null;
+let wikiDraftTopic = '';
+let wikiLoading = false;
+
+function updateModalBadges() {
+  const dc = $('#decCount');
+  const wc = $('#wikiCount');
+  if (dc) dc.textContent = String((state && state.decisions && state.decisions.length) || 0);
+  if (wc) wc.textContent = String((state && state.wiki && state.wiki.length) || 0);
+}
+
+function updateArtBadge() {
+  const btn = $('#artBtn');
+  const cnt = $('#artCount');
+  if (btn) btn.hidden = !state;
+  if (cnt) cnt.textContent = String((state && state.artifacts && state.artifacts.length) || 0);
+  updateModalBadges();
+}
+
+function withOrchTag(content, hadOrch) {
+  if (!hadOrch || /\[총괄\]/.test(content)) return content;
+  const m = /^(@\S+\s+)/u.exec(content);
+  return m ? m[1] + '[총괄] ' + content.slice(m[1].length) : '[총괄] ' + content;
+}
+
+function setModalStatus(selector, timerKey, text, isError) {
+  const el = $(selector);
+  if (!el) return;
+  el.textContent = text || '';
+  el.classList.toggle('error', !!isError);
+  const key = '__st_' + timerKey;
+  if (setModalStatus[key]) clearTimeout(setModalStatus[key]);
+  if (text && !isError) {
+    setModalStatus[key] = setTimeout(() => {
+      if (el.textContent === text) el.textContent = '';
+    }, 3500);
+  }
+}
+const setArtStatus = (t, e) => setModalStatus('#artStatus', 'art', t, e);
+const setDecStatus = (t, e) => setModalStatus('#decStatus', 'dec', t, e);
+const setWikiStatus = (t, e) => setModalStatus('#wikiStatus', 'wiki', t, e);
+
+function artifactTitleOf(text) {
+  const clean = String(text || '')
+    .replace(/^#\d+\s+/, '')
+    .replace(/\[산출물\]|#결과물/gi, '')
+    .replace(/^#+\s*/gm, '')
+    .trim();
+  const first = clean.split(/\r?\n/).map(s => s.trim()).find(Boolean) || '결과물';
+  return first.replace(/\s+/g, ' ').slice(0, 70);
+}
+
+function isArtifactCandidate(m) {
+  if (!m || typeof m.content !== 'string') return false;
+  const c = m.content;
+  if (c.trim().length < 120) return false;
+  if (/^\s*(?:#\d+\s+)?\[(?:검수요청|검수|통과|반려|수정필요)\]/.test(c)) return false;
+  if (/```/.test(c)) return true;
+  if (/^\s*(?:#\d+\s+)?\[(?:완성|최종|요약|보고서|초안)\]/.test(c)) return true;
+  if (m.who === '대표') return false;
+  return c.length >= 400;
+}
+
+function artWhoLabel(who) {
+  return who === '대표' ? '대표' : displayName(who) || who || '';
+}
+
+function renderArtifactList() {
+  const list = $('#artList');
+  const cand = $('#artCand');
+  if (!list || !cand) return;
+  const metas = (state && state.artifacts) || [];
+  const fullById = {};
+  for (const a of artFull) fullById[a.id] = a;
+  list.replaceChildren();
+  const items = [...metas].sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (!items.length) {
+    const e = document.createElement('p');
+    e.className = 'art-empty';
+    e.textContent =
+      '아직 저장된 결과물이 없습니다. AI 답변에 [산출물] 태그를 붙이면 자동 저장되고, 메시지의 📌 담기로 직접 담을 수 있습니다.';
+    list.append(e);
+  }
+  for (const meta of items) {
+    const full = fullById[meta.id];
+    const card = document.createElement('div');
+    card.className = 'art-card';
+    card.dataset.id = meta.id;
+    const head = document.createElement('div');
+    head.className = 'art-head';
+    const title = document.createElement('b');
+    title.className = 'art-title';
+    title.textContent = meta.title || '결과물';
+    const who = document.createElement('span');
+    who.className = 'art-who';
+    who.textContent = artWhoLabel(meta.who);
+    head.append(title, who);
+    const mline = document.createElement('div');
+    mline.className = 'art-meta';
+    mline.textContent =
+      (meta.num ? '#' + meta.num + ' · ' : '') +
+      (meta.at ? msgTime(meta.at) : '') +
+      ' · ' +
+      Number(meta.chars || 0).toLocaleString('ko-KR') +
+      '자';
+    const body = document.createElement('pre');
+    body.className = 'art-body collapsed';
+    body.textContent = full ? full.content : '불러오는 중…';
+    const actions = document.createElement('div');
+    actions.className = 'art-actions';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = '복사';
+    copy.onclick = () => copyArtifact(full ? full.content : '', meta);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.textContent = '펼치기';
+    toggle.onclick = () => {
+      const col = body.classList.toggle('collapsed');
+      toggle.textContent = col ? '펼치기' : '접기';
+    };
+    actions.append(copy, toggle);
+    if (state && state.owner) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'danger';
+      del.textContent = '삭제';
+      del.onclick = () => deleteArtifact(meta.id);
+      actions.append(del);
+    }
+    card.append(head, mline, body, actions);
+    list.append(card);
+  }
+  cand.replaceChildren();
+  const savedNums = new Set(metas.map(a => a.num).filter(n => typeof n === 'number'));
+  const rows = (state && state.rows) || [];
+  const cands = rows
+    .filter(m => !savedNums.has(m.num) && isArtifactCandidate(m))
+    .sort((a, b) => b.num - a.num);
+  if (!cands.length) {
+    const e = document.createElement('p');
+    e.className = 'art-empty';
+    e.textContent = '감지된 후보가 없습니다.';
+    cand.append(e);
+  }
+  for (const m of cands) {
+    const card = document.createElement('div');
+    card.className = 'art-card cand';
+    const head = document.createElement('div');
+    head.className = 'art-head';
+    const title = document.createElement('b');
+    title.className = 'art-title';
+    title.textContent = artifactTitleOf(m.content);
+    const who = document.createElement('span');
+    who.className = 'art-who';
+    who.textContent = artWhoLabel(m.who);
+    head.append(title, who);
+    const mline = document.createElement('div');
+    mline.className = 'art-meta';
+    mline.textContent =
+      '#' + m.num + ' · ' + msgTime(m.at) + ' · ' + Number((m.content || '').length).toLocaleString('ko-KR') + '자';
+    const prev = document.createElement('pre');
+    prev.className = 'art-body collapsed';
+    prev.textContent = m.content;
+    const actions = document.createElement('div');
+    actions.className = 'art-actions';
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.textContent = '📌 결과물함에 담기';
+    add.onclick = () => pinMessage(m);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.textContent = '펼치기';
+    toggle.onclick = () => {
+      const col = prev.classList.toggle('collapsed');
+      toggle.textContent = col ? '펼치기' : '접기';
+    };
+    actions.append(add, toggle);
+    card.append(head, mline, prev, actions);
+    cand.append(card);
+  }
+}
+
+function copyArtifact(text, meta) {
+  if (!text) return;
+  const done = () => setArtStatus('복사했습니다 · ' + (meta.title || '결과물'));
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+
+async function loadArtifacts() {
+  if (!state) return;
+  renderArtifactList();
+  const seq = ++artSeq;
+  const res = await action('artifacts', {}, { quiet: true });
+  if (seq === artSeq && res.ok && res.data && Array.isArray(res.data.artifacts)) {
+    artFull = res.data.artifacts;
+    renderArtifactList();
+  }
+}
+
+function openArtifacts() {
+  if (!state) return;
+  const dlg = $('#artifactModal');
+  if (!dlg) return;
+  artFull = [];
+  if (!dlg.open) dlg.showModal();
+  setArtStatus('');
+  loadArtifacts();
+}
+
+async function pinMessage(m) {
+  if (!state || !state.owner || busy) return;
+  if (!m || typeof m.content !== 'string' || !m.content.trim()) return;
+  busy = true;
+  const res = await action('artifact', {
+    aid: 'm-' + m.mid,
+    title: artifactTitleOf(m.content),
+    content: m.content,
+    num: m.num,
+    who: m.who,
+  });
+  busy = false;
+  if (res.ok) {
+    setArtStatus('📌 결과물함에 담았습니다.');
+    notice('결과물함에 담았습니다.', 2500);
+    if ($('#artifactModal') && $('#artifactModal').open) loadArtifacts();
+    render();
+  }
+  updateComposer();
+}
+
+async function deleteArtifact(aid) {
+  if (!state || !state.owner || !aid) return;
+  if (!confirm('이 결과물을 결과물함에서 삭제할까요?')) return;
+  const res = await action('delete_artifact', { aid });
+  if (res.ok) {
+    setArtStatus('삭제했습니다.');
+    await loadArtifacts();
+  }
+}
+
+/* ---------- 공유 뇌 모달 탭: 결정 기록 · 분야별 위키 ---------- */
+
+function todayStr() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+function setModalTab(tab) {
+  for (const b of document.querySelectorAll('#brainModal .modal-tab')) {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  }
+  const map = { brain: '#brainPane', decision: '#decisionPane', wiki: '#wikiPane' };
+  for (const [k, sel] of Object.entries(map)) {
+    const el = $(sel);
+    if (el) el.hidden = k !== tab;
+  }
+  if (tab === 'decision') renderDecisions();
+  if (tab === 'wiki') {
+    wikiFull = [];
+    wikiSelId = null;
+    wikiDraftTopic = '';
+    loadWiki();
+  }
+  const bm = $('#brainModal');
+  if (bm) bm.scrollTop = 0;
+}
+
+function renderDecisions() {
+  const box = $('#decList');
+  if (!box) return;
+  const canEdit = !!brainEditor();
+  const list = ((state && state.decisions) || [])
+    .slice()
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0));
+  box.replaceChildren();
+  if (!list.length) {
+    const e = document.createElement('p');
+    e.className = 'art-empty';
+    e.textContent = '아직 기록된 결정이 없습니다. 날짜·결정·이유를 함께 남겨 보세요.';
+    box.append(e);
+  }
+  for (const d of list) {
+    const card = document.createElement('div');
+    card.className = 'dec-card';
+    const top = document.createElement('div');
+    top.className = 'dec-top';
+    const dt = document.createElement('span');
+    dt.className = 'dec-date';
+    dt.textContent = d.date || '';
+    const t = document.createElement('b');
+    t.className = 'dec-title';
+    t.textContent = d.decision || '';
+    top.append(dt, t);
+    card.append(top);
+    if (d.reason) {
+      const r = document.createElement('p');
+      r.className = 'dec-reason';
+      r.textContent = '이유 · ' + d.reason;
+      card.append(r);
+    }
+    const foot = document.createElement('div');
+    foot.className = 'dec-foot';
+    const by = document.createElement('span');
+    by.textContent = brainWho(d.by) + (d.at ? ' · ' + fmtBrainShort(d.at) : '');
+    foot.append(by);
+    if (canEdit) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'danger';
+      del.textContent = '삭제';
+      del.onclick = () => deleteDecision(d.id);
+      foot.append(del);
+    }
+    card.append(foot);
+    box.append(card);
+  }
+  const add = $('#decAdd');
+  if (add) add.disabled = !canEdit;
+  for (const id of ['decDate', 'decDecision', 'decReason']) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !canEdit;
+  }
+}
+
+async function addDecision() {
+  if (!state || !brainEditor()) return;
+  const decision = ($('#decDecision').value || '').trim();
+  const reason = ($('#decReason').value || '').trim();
+  const date = ($('#decDate').value || '').trim() || todayStr();
+  if (!decision) {
+    setDecStatus('결정 내용을 입력하세요.', true);
+    return;
+  }
+  const res = await action('save_decision', { date, decision, reason });
+  if (res.ok) {
+    $('#decDecision').value = '';
+    $('#decReason').value = '';
+    setDecStatus('✓ 결정을 기록했습니다.');
+    renderDecisions();
+    updateModalBadges();
+  } else {
+    setDecStatus(res.problem || '기록에 실패했습니다.', true);
+  }
+}
+
+async function deleteDecision(did) {
+  if (!state || !brainEditor() || !did) return;
+  if (!confirm('이 결정 기록을 삭제할까요?')) return;
+  const res = await action('delete_decision', { did });
+  if (res.ok) {
+    setDecStatus('삭제했습니다.');
+    renderDecisions();
+    updateModalBadges();
+  } else {
+    setDecStatus(res.problem || '삭제에 실패했습니다.', true);
+  }
+}
+
+async function loadWiki(keepSel) {
+  if (!state) return;
+  if (!keepSel) renderWiki();
+  if (wikiLoading) return;
+  wikiLoading = true;
+  try {
+    const res = await action('wiki', {}, { quiet: true });
+    if (res.ok && res.data && Array.isArray(res.data.wiki)) {
+      wikiFull = res.data.wiki;
+      if (wikiSelId && !wikiFull.some(w => w.id === wikiSelId)) wikiSelId = null;
+      if (!wikiSelId && wikiFull.length && !wikiDraftTopic) wikiSelId = wikiFull[0].id;
+      renderWiki();
+    }
+  } finally {
+    wikiLoading = false;
+  }
+}
+
+function updateWikiCount() {
+  const ta = $('#wikiContent');
+  const c = $('#wikiCharCount');
+  if (!ta || !c) return;
+  const len = ta.value.length;
+  c.textContent = len.toLocaleString('ko-KR') + ' / 20,000';
+  c.classList.toggle('near', len >= 19800);
+}
+
+function renderWiki() {
+  const tabs = $('#wikiTabs');
+  if (!tabs) return;
+  const canEdit = !!brainEditor();
+  tabs.replaceChildren();
+  for (const w of wikiFull) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'wiki-chip' + (w.id === wikiSelId ? ' active' : '');
+    b.textContent = w.topic;
+    b.title = w.topic + ' · ' + Number((w.content || '').length).toLocaleString('ko-KR') + '자';
+    b.onclick = () => {
+      wikiSelId = w.id;
+      wikiDraftTopic = '';
+      const ni = $('#wikiNewTopic');
+      if (ni) ni.value = '';
+      setWikiStatus('');
+      renderWiki();
+    };
+    tabs.append(b);
+  }
+  if (wikiDraftTopic) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'wiki-chip active draft';
+    b.textContent = '＋ ' + wikiDraftTopic;
+    tabs.append(b);
+  }
+  const sel = wikiFull.find(w => w.id === wikiSelId) || null;
+  const ta = $('#wikiContent');
+  if (ta) {
+    ta.value = sel ? sel.content : '';
+    ta.disabled = !canEdit;
+  }
+  const meta = $('#wikiMeta');
+  if (meta) {
+    meta.textContent = sel
+      ? sel.topic +
+        ' · ' +
+        brainWho(sel.updatedBy) +
+        (sel.updatedAt ? ' · ' + fmtBrainShort(sel.updatedAt) + ' 수정' : '')
+      : wikiDraftTopic
+        ? '새 분야 · ' + wikiDraftTopic + ' (내용을 쓰고 저장하세요)'
+        : canEdit
+          ? '분야를 선택하거나 새 분야를 추가하세요.'
+          : '현재 링크로는 위키를 편집할 수 없습니다.';
+  }
+  const del = $('#wikiDelete');
+  if (del) del.hidden = !(canEdit && sel);
+  const save = $('#wikiSave');
+  if (save) save.disabled = !canEdit || (!sel && !wikiDraftTopic);
+  const nb = $('#wikiNewBtn');
+  if (nb) nb.disabled = !canEdit;
+  const nt = $('#wikiNewTopic');
+  if (nt) nt.disabled = !canEdit;
+  updateWikiCount();
+}
+
+function startNewWikiTopic() {
+  if (!state || !brainEditor()) return;
+  const name = ($('#wikiNewTopic').value || '').trim();
+  if (!name) {
+    setWikiStatus('새 분야 이름을 입력하세요.', true);
+    return;
+  }
+  const existing = wikiFull.find(w => w.topic.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    wikiSelId = existing.id;
+    wikiDraftTopic = '';
+    $('#wikiNewTopic').value = '';
+    setWikiStatus(name + ' 분야를 열었습니다.');
+    renderWiki();
+    return;
+  }
+  wikiSelId = null;
+  wikiDraftTopic = name.slice(0, 30);
+  $('#wikiNewTopic').value = '';
+  setWikiStatus('');
+  renderWiki();
+  const ta = $('#wikiContent');
+  if (ta) {
+    ta.value = '';
+    ta.focus();
+    updateWikiCount();
+  }
+}
+
+async function saveWikiPage() {
+  if (!state || !brainEditor()) return;
+  const sel = wikiFull.find(w => w.id === wikiSelId) || null;
+  const topic = sel ? sel.topic : wikiDraftTopic;
+  const content = ($('#wikiContent').value || '').trim();
+  if (!topic) {
+    setWikiStatus('분야를 선택하거나 새 분야를 추가하세요.', true);
+    return;
+  }
+  if (!content) {
+    setWikiStatus('내용을 입력하세요.', true);
+    return;
+  }
+  const payload = sel ? { wid: sel.id, topic, content } : { topic, content };
+  const res = await action('save_wiki', payload);
+  if (res.ok) {
+    wikiDraftTopic = '';
+    setWikiStatus('✓ 저장했습니다.');
+    const meta = ((state && state.wiki) || []).find(w => w.topic === topic);
+    if (meta) wikiSelId = meta.id;
+    await loadWiki(true);
+    updateModalBadges();
+  } else {
+    setWikiStatus(res.problem || '저장에 실패했습니다.', true);
+  }
+}
+
+async function deleteWikiPage() {
+  if (!state || !brainEditor()) return;
+  const sel = wikiFull.find(w => w.id === wikiSelId);
+  if (!sel) return;
+  if (!confirm('"' + sel.topic + '" 분야 위키를 삭제할까요?')) return;
+  const res = await action('delete_wiki', { wid: sel.id });
+  if (res.ok) {
+    wikiSelId = null;
+    setWikiStatus('삭제했습니다.');
+    await loadWiki(true);
+    updateModalBadges();
+  } else {
+    setWikiStatus(res.problem || '삭제에 실패했습니다.', true);
+  }
+}
+
+/* ---------- 총괄 실행(Orchestrator) ---------- */
+
+function openOrch() {
+  if (!state || !state.owner) return;
+  const dlg = $('#orchDialog');
+  if (!dlg) return;
+  const st = $('#orchStatus');
+  if (st) st.textContent = '';
+  if (!dlg.open) dlg.showModal();
+  const ta = $('#orchInput');
+  if (ta) setTimeout(() => ta.focus(), 60);
+}
+
+async function sendOrch() {
+  if (!state || !state.owner) return;
+  const st = $('#orchStatus');
+  const raw = ($('#orchInput').value || '').replace(/\s+/g, ' ').trim();
+  if (raw === '') {
+    if (st) st.textContent = '한 줄 지시를 입력하세요.';
+    return;
+  }
+  if (busy) return;
+  const content = '@피클 [총괄] ' + raw.replace(/^@\S+\s*/u, '');
+  busy = true;
+  forceBottom = true;
+  updateComposer();
+  const res = await action('send', { mid: token(), who: '대표', content });
+  busy = false;
+  if (res.ok) {
+    const dlg = $('#orchDialog');
+    if (dlg && dlg.open) dlg.close();
+    const oi = $('#orchInput');
+    if (oi) oi.value = '';
+    if (st) st.textContent = '';
+    notice('총괄 분배를 시작했습니다. ' + displayName('피클') + '이 역할별로 위임합니다.', 4000);
+    forceBottom = true;
+    render();
+    schedulePoll(120);
+  } else if (st) {
+    st.textContent = res.problem || '전송에 실패했습니다.';
+  }
+  updateComposer();
+}
+
 /* ---------- wiring ---------- */
 
 function mount() {
@@ -2378,6 +3015,75 @@ function mount() {
     }
     const brainSave = $('#brainSave');
     if (brainSave) brainSave.onclick = () => saveBrain();
+    for (const tabBtn of brainModal.querySelectorAll('.modal-tab')) {
+      tabBtn.onclick = () => setModalTab(tabBtn.dataset.tab || 'brain');
+    }
+  }
+
+  const decAdd = $('#decAdd');
+  if (decAdd) decAdd.onclick = () => addDecision();
+  const wikiSave = $('#wikiSave');
+  if (wikiSave) wikiSave.onclick = () => saveWikiPage();
+  const wikiDelete = $('#wikiDelete');
+  if (wikiDelete) wikiDelete.onclick = () => deleteWikiPage();
+  const wikiNewBtn = $('#wikiNewBtn');
+  if (wikiNewBtn) wikiNewBtn.onclick = () => startNewWikiTopic();
+  const wikiNewTopic = $('#wikiNewTopic');
+  if (wikiNewTopic)
+    wikiNewTopic.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        startNewWikiTopic();
+      }
+    });
+  const wikiContent = $('#wikiContent');
+  if (wikiContent) wikiContent.addEventListener('input', () => updateWikiCount());
+
+  const artBtn = $('#artBtn');
+  if (artBtn) artBtn.onclick = () => openArtifacts();
+  const artModal = $('#artifactModal');
+  if (artModal) {
+    const ac = $('#artClose');
+    if (ac) ac.onclick = () => artModal.close();
+    artModal.addEventListener('click', e => {
+      if (e.target !== artModal) return;
+      const r = artModal.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+        artModal.close();
+    });
+  }
+
+  const orchBtn = $('#orchBtn');
+  if (orchBtn) orchBtn.onclick = () => openOrch();
+  const orchModal = $('#orchDialog');
+  if (orchModal) {
+    const oc = $('#orchClose');
+    if (oc) oc.onclick = () => orchModal.close();
+    orchModal.addEventListener('click', e => {
+      if (e.target !== orchModal) return;
+      const r = orchModal.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+        orchModal.close();
+    });
+    for (const ex of orchModal.querySelectorAll('#orchExamples button')) {
+      ex.onclick = () => {
+        const ta = $('#orchInput');
+        if (ta) {
+          ta.value = ex.dataset.example || '';
+          ta.focus();
+        }
+      };
+    }
+    const orchRun = $('#orchRun');
+    if (orchRun) orchRun.onclick = () => sendOrch();
+    const orchInput = $('#orchInput');
+    if (orchInput)
+      orchInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !mobileComposer()) {
+          e.preventDefault();
+          sendOrch();
+        }
+      });
   }
 
   $('#send').onmousedown = e => e.preventDefault();

@@ -1355,3 +1355,583 @@ dialog.brain-modal h2 {
     font-size: 15px;
   }
 }
+
+/* ---------- 결과물함 · 결정 기록 · 분야별 위키 · 총괄 실행 (2026-12-19) ---------- */
+#artBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #edf2f6;
+  color: #173142;
+  font-weight: 700;
+}
+#artBtn .art-count {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #086e60;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+}
+.orch-btn {
+  padding: 6px 11px;
+  font-size: 13px;
+  border-radius: 999px;
+  background: #fff1d6;
+  color: #8a4d00;
+  border: 1px solid #f0d29a;
+  font-weight: 700;
+}
+.orch-btn:hover {
+  filter: none;
+  background: #ffe9bf;
+}
+.hop-badge,
+.orch-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  line-height: 1.65;
+  white-space: nowrap;
+}
+.hop-badge {
+  background: #e8ecff;
+  color: #3b4ba8;
+}
+.hop-badge.over {
+  background: #eef1f3;
+  color: #6a7d88;
+}
+.orch-badge {
+  background: #fff1d6;
+  color: #8a4d00;
+}
+.pin-btn {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  line-height: 1.6;
+  background: #f0f5f6;
+  color: #3d5a66;
+  border: 1px solid #d7e3e6;
+  margin: 0;
+}
+.pin-btn:hover {
+  filter: none;
+  background: #e1f2ed;
+  color: #086e60;
+}
+.pin-btn.pinned {
+  background: #e2f4ee;
+  color: #0b6b5b;
+  border-color: #bfe5db;
+  cursor: default;
+  opacity: 0.9;
+}
+.modal-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 14px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.modal-tabs::-webkit-scrollbar {
+  display: none;
+}
+.modal-tab {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #eef3f6;
+  color: #3d5561;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  margin: 0;
+  white-space: nowrap;
+}
+.modal-tab.active {
+  background: #086e60;
+  color: #fff;
+}
+.modal-tab .tab-count {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+  margin-left: 2px;
+}
+.modal-status {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #086e60;
+  margin: 0 0 8px;
+}
+.modal-status:empty {
+  display: none;
+}
+.modal-status.error {
+  color: #b23c17;
+}
+
+/* 결과물함 */
+dialog.artifact-modal {
+  width: min(96vw, 760px);
+}
+.art-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.art-empty {
+  color: #6b8591;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.art-card {
+  border: 1px solid #d7e5e7;
+  border-radius: 12px;
+  background: #f8fbfc;
+  padding: 10px 12px;
+}
+.art-card.cand {
+  background: #fffdf7;
+  border-color: #efe0bd;
+}
+.art-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.art-title {
+  font-size: 14px;
+  color: #17283a;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.art-who {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0b5b50;
+  background: #e7f6f2;
+  border: 1px solid #bfe5db;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.art-meta {
+  font-size: 11.5px;
+  color: #6b8591;
+  margin: 3px 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.art-body {
+  margin: 0;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px solid #e1e9eb;
+  border-radius: 9px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #1d313c;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.art-body.collapsed {
+  max-height: 7.7em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 68%, transparent);
+  mask-image: linear-gradient(#000 68%, transparent);
+}
+.art-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.art-actions button {
+  font-size: 12.5px;
+  padding: 5px 10px;
+  margin: 0;
+  border-radius: 9px;
+  background: #e9f1f3;
+  color: #173142;
+}
+.art-actions button.danger,
+.dec-foot button.danger,
+.wiki-foot button.danger {
+  background: #fdeee8;
+  color: #a1391a;
+}
+h3.art-sub {
+  font-size: 14px;
+  margin: 16px 0 8px;
+  color: #17283a;
+}
+.art-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #6b8591;
+  margin-left: 4px;
+}
+
+/* 결정 기록 */
+.dec-form {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.dec-form input,
+.dec-form textarea {
+  border: 1px solid #cadae0;
+  border-radius: 10px;
+  background: #f8fbfc;
+  padding: 9px 10px;
+  font-size: 14px;
+  color: #17283a;
+  outline: none;
+  font-family: inherit;
+  min-width: 0;
+}
+.dec-form textarea {
+  grid-column: 1 / -1;
+  resize: vertical;
+  min-height: 48px;
+  line-height: 1.5;
+}
+.dec-form input:focus,
+.dec-form textarea:focus {
+  border-color: #7fc8b9;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(8, 110, 96, 0.1);
+}
+.dec-form-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#decAdd,
+#wikiSave,
+#orchRun {
+  background: #086e60;
+  color: #fff;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin: 0;
+}
+#decStatus,
+#wikiStatus,
+#orchStatus {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #086e60;
+}
+#decStatus.error,
+#wikiStatus.error,
+#orchStatus.error {
+  color: #b23c17;
+}
+.dec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dec-card {
+  border: 1px solid #d7e5e7;
+  border-radius: 12px;
+  background: #f8fbfc;
+  padding: 10px 12px;
+}
+.dec-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dec-date {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0b5b50;
+  background: #e7f6f2;
+  border: 1px solid #bfe5db;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.dec-title {
+  font-size: 14px;
+  color: #17283a;
+  line-height: 1.45;
+}
+.dec-reason {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: #3d5561;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dec-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #6b8591;
+}
+.dec-foot button {
+  margin-left: auto;
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  margin-right: 0;
+}
+
+/* 분야별 위키 */
+.wiki-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.wiki-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #edf2f6;
+  color: #2c4a56;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  margin: 0;
+}
+.wiki-chip.active {
+  background: #086e60;
+  color: #fff;
+}
+.wiki-chip.draft {
+  background: #fff1d6;
+  color: #8a4d00;
+  border-color: #f0d29a;
+}
+.wiki-add {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.wiki-add input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #cadae0;
+  border-radius: 10px;
+  background: #f8fbfc;
+  padding: 8px 10px;
+  font-size: 13.5px;
+}
+.wiki-add button {
+  font-size: 12.5px;
+  padding: 6px 11px;
+  margin: 0;
+  border-radius: 10px;
+  background: #e9f1f3;
+  color: #173142;
+}
+.wiki-meta {
+  font-size: 12px;
+  color: #55707c;
+  margin-bottom: 6px;
+}
+.wiki-content {
+  display: block;
+  width: 100%;
+  min-height: 180px;
+  max-height: 40vh;
+  resize: vertical;
+  border: 1px solid #cadae0;
+  border-radius: 12px;
+  background: #f8fbfc;
+  padding: 10px 12px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #17283a;
+  outline: none;
+  font-family: inherit;
+}
+.wiki-content:focus {
+  border-color: #7fc8b9;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(8, 110, 96, 0.1);
+}
+.wiki-content:disabled {
+  background: #eef3f6;
+  color: #3d5561;
+}
+.wiki-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.wiki-foot .brain-count {
+  margin-right: auto;
+}
+
+/* 총괄 실행 */
+dialog.orch-modal {
+  width: min(96vw, 640px);
+}
+.orch-input {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  max-height: 30vh;
+  resize: vertical;
+  border: 1px solid #cadae0;
+  border-radius: 12px;
+  background: #f8fbfc;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #17283a;
+  outline: none;
+  font-family: inherit;
+}
+.orch-input:focus {
+  border-color: #7fc8b9;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(8, 110, 96, 0.1);
+}
+.orch-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.orch-examples button {
+  font-size: 12px;
+  padding: 5px 10px;
+  margin: 0;
+  border-radius: 999px;
+  background: #eef3f6;
+  color: #2c4a56;
+}
+.orch-guide {
+  border: 1px solid #d7e5e7;
+  border-radius: 12px;
+  background: #f8fbfc;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: #3d5561;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.orch-guide b {
+  color: #17283a;
+}
+.orch-guide ul {
+  list-style: none;
+  margin: 6px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.orch-guide li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.orch-guide li em {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+.orch-guide p {
+  margin: 0;
+  font-size: 12px;
+  color: #55707c;
+}
+
+@media (max-width: 760px) {
+  /* 헤더 한 줄 유지: 제목·시각을 세로로 쌓고 버튼 글자 줄바꿈 금지 */
+  header {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  header div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    line-height: 1.25;
+  }
+  header sub {
+    font-size: 10px;
+  }
+  header button {
+    white-space: nowrap;
+    padding: 6px 8px;
+    font-size: 12px;
+    min-height: 32px;
+  }
+  #artBtn {
+    padding: 5px 7px;
+    font-size: 11.5px;
+    gap: 3px;
+  }
+  #artBtn .art-count {
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
+  #invite {
+    padding: 6px 8px;
+  }
+  .orch-btn {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+  .modal-tabs {
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+  .modal-tab {
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+  .dec-form {
+    grid-template-columns: 1fr;
+  }
+  .wiki-content {
+    font-size: 14px;
+    min-height: 150px;
+  }
+  dialog.artifact-modal,
+  dialog.orch-modal {
+    padding: 18px 14px 14px;
+  }
+  .art-body {
+    font-size: 12px;
+  }
+}
