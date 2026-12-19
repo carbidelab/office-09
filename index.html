@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261219j" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261219k" />
   </head>
   <body>
     <div id="app">
@@ -26,6 +26,7 @@
         <main>
           <header>
             <div><b>업무 대화방</b><sub id="sync">연결 중</sub></div>
+            <button id="apprBtn" type="button" aria-haspopup="dialog" hidden aria-label="승인함 열기">✅ 승인 <b id="apprCount" class="art-count">0</b></button>
             <button id="artBtn" type="button" aria-haspopup="dialog" hidden aria-label="결과물함 열기">📦 결과물함 <b id="artCount" class="art-count">0</b></button>
             <button id="refresh" aria-label="새로고침">
               <i data-lucide="refresh-cw"></i></button
@@ -175,7 +176,7 @@
         </section>
         <section id="decisionPane" class="tab-pane" hidden>
           <p class="brain-lead">
-            날짜·결정·이유를 함께 남겨 같은 논의를 반복하지 않습니다. AI도 공유 뇌와 함께 읽습니다.
+            날짜·결정·이유를 함께 남겨 같은 논의를 반복하지 않습니다. 최근 확정 결정은 매 요청마다 AI 프롬프트에 자동으로 함께 주입됩니다.
           </p>
           <div class="dec-form">
             <input id="decDate" type="date" aria-label="결정 날짜" />
@@ -190,7 +191,7 @@
         </section>
         <section id="wikiPane" class="tab-pane" hidden>
           <p class="brain-lead">
-            공유 뇌(5,000자)의 한계를 보완하는 분야별 누적 지식입니다. AI가 <code>[위키:분야]</code> 태그로 정리·누적하고 사람이 직접 편집합니다.
+            공유 뇌(5,000자)의 한계를 보완하는 분야별 누적 지식입니다. AI가 <code>[위키:분야]</code> 태그로 정리·누적하고 사람이 직접 편집합니다. 요청에 관련된 분야는 AI 프롬프트에 자동 주입됩니다.
           </p>
           <div id="wikiTabs" class="wiki-tabs"></div>
           <div class="wiki-add">
@@ -219,6 +220,17 @@
         <div id="artList" class="art-list"></div>
         <h3 class="art-sub">결과물 후보 <span class="art-hint">코드블록·긴 초안 자동 감지</span></h3>
         <div id="artCand" class="art-list"></div>
+      </dialog>
+      <dialog id="approvalModal" class="brain-modal approval-modal" aria-labelledby="apprTitle">
+        <button id="apprClose" class="x-btn" type="button" aria-label="닫기">
+          <i data-lucide="x"></i>
+        </button>
+        <h2 id="apprTitle">✅ 승인함 <span class="brain-sub">(대표 전용)</span></h2>
+        <p class="brain-lead">
+          AI가 <b>[승인요청]</b> 태그로 올린 결제·예약·삭제·외부 발신 건이 여기 쌓입니다. 승인하면 요청한 AI에게 <b>[승인] #번호</b> 메시지가 발송되고 반려하면 <b>[반려]</b>가 발송됩니다.
+        </p>
+        <p id="apprStatus" class="modal-status" role="status"></p>
+        <div id="apprList" class="art-list"></div>
       </dialog>
       <dialog id="orchDialog" class="brain-modal orch-modal" aria-labelledby="orchTitle">
         <button id="orchClose" class="x-btn" type="button" aria-label="닫기">
@@ -253,6 +265,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261219j"></script>
+    <script type="module" src="./src/office.js?v=20261219k"></script>
   </body>
 </html>

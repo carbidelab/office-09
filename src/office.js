@@ -1319,6 +1319,7 @@ function applyState(data) {
     renderTeam();
     updateBrainBadge();
     updateArtBadge();
+    updateApprBadge();
     renderStatusBoard();
     if (first) {
       if (state.owner) localStorage.setItem(saved, id + '.' + key);
@@ -1410,6 +1411,8 @@ function disconnect() {
   $('#attachBtn').hidden = true;
   const artBtnOff = $('#artBtn');
   if (artBtnOff) artBtnOff.hidden = true;
+  const apprBtnOff = $('#apprBtn');
+  if (apprBtnOff) apprBtnOff.hidden = true;
   const orchBtnOff = $('#orchBtn');
   if (orchBtnOff) orchBtnOff.hidden = true;
   renderTeam();
@@ -2425,6 +2428,7 @@ function updateArtBadge() {
   if (btn) btn.hidden = !state;
   if (cnt) cnt.textContent = String((state && state.artifacts && state.artifacts.length) || 0);
   updateModalBadges();
+  updateApprBadge();
 }
 
 function withOrchTag(content, hadOrch) {
@@ -2529,6 +2533,15 @@ function renderArtifactList() {
       const col = body.classList.toggle('collapsed');
       toggle.textContent = col ? '펼치기' : '접기';
     };
+    if (state && state.owner) {
+      const reuse = document.createElement('button');
+      reuse.type = 'button';
+      reuse.className = 'reuse';
+      reuse.textContent = '✏️ 수정 지시';
+      reuse.title = '이 결과물의 수정 지시를 입력창에 채웁니다';
+      reuse.onclick = () => reuseArtifact(meta);
+      actions.append(reuse);
+    }
     actions.append(copy, toggle);
     if (state && state.owner) {
       const del = document.createElement('button');
@@ -2599,6 +2612,20 @@ function copyArtifact(text, meta) {
   } else fallbackCopy(text, done);
 }
 
+function reuseArtifact(meta) {
+  if (!state || !state.owner || !meta) return;
+  const dlg = $('#artifactModal');
+  if (dlg && dlg.open) dlg.close();
+  const title = String(meta.title || '결과물').replace(/\s+/g, ' ').slice(0, 40);
+  const ref = meta.num ? '#' + meta.num + ' ' : '';
+  input.value = '@피클 ' + ref + '결과물 「' + title + '」 수정 지시: ';
+  autoGrow();
+  updateComposer();
+  updateMenuFromInput();
+  keepFocus(true);
+  notice('수정 지시를 입력창에 채웠습니다. 이어서 요청을 쓰세요.', 3000);
+}
+
 async function loadArtifacts() {
   if (!state) return;
   renderArtifactList();
@@ -2649,6 +2676,150 @@ async function deleteArtifact(aid) {
     setArtStatus('삭제했습니다.');
     await loadArtifacts();
   }
+}
+
+/* ---------- 승인 게이트함(Approval Gate) ---------- */
+
+function pendingApprovals() {
+  return ((state && state.approvals) || []).filter(a => a.status === 'pending');
+}
+
+function updateApprBadge() {
+  const btn = $('#apprBtn');
+  const cnt = $('#apprCount');
+  const list = (state && state.approvals) || [];
+  if (btn) btn.hidden = !state || !state.owner || !list.length;
+  if (cnt) cnt.textContent = String(pendingApprovals().length);
+}
+
+function approvalMention(who) {
+  if (who === 'Codex' || who === 'PC' || who === 'GPT') return '@GPT';
+  if (who === 'Gemini') return '@Gemini';
+  if (who === '뮤즈') return '@뮤즈';
+  return '@피클';
+}
+
+function approvalWhoLabel(who) {
+  return who === 'Codex' || who === 'PC' ? displayName('GPT') : displayName(who) || who || '';
+}
+
+function renderApprovals() {
+  const box = $('#apprList');
+  if (!box) return;
+  const items = ((state && state.approvals) || [])
+    .slice()
+    .sort((a, b) => {
+      const pa = a.status === 'pending' ? 0 : 1;
+      const pb = b.status === 'pending' ? 0 : 1;
+      return pa - pb || (b.createdAt || 0) - (a.createdAt || 0);
+    });
+  box.replaceChildren();
+  if (!items.length) {
+    const e = document.createElement('p');
+    e.className = 'art-empty';
+    e.textContent =
+      '대기 중인 승인 요청이 없습니다. AI가 [승인요청] 태그로 메시지를 올리면 여기에 쌓입니다.';
+    box.append(e);
+    return;
+  }
+  const label = { pending: '대기', approved: '승인됨', rejected: '반려됨' };
+  for (const a of items) {
+    const card = document.createElement('div');
+    card.className = 'art-card appr-card';
+    const head = document.createElement('div');
+    head.className = 'art-head';
+    const title = document.createElement('b');
+    title.className = 'art-title';
+    title.textContent = a.title || '(제목 없음)';
+    const who = document.createElement('span');
+    who.className = 'art-who';
+    who.textContent = approvalWhoLabel(a.who);
+    const st = document.createElement('span');
+    st.className = 'appr-state ' + (a.status || 'pending');
+    st.textContent = label[a.status] || a.status || '대기';
+    head.append(title, who, st);
+    const mline = document.createElement('div');
+    mline.className = 'art-meta';
+    mline.textContent =
+      (a.num ? '#' + a.num + ' · ' : '') +
+      (a.createdAt ? msgTime(a.createdAt) : '') +
+      (a.decidedAt ? ' · 결정 ' + msgTime(a.decidedAt) : '');
+    card.append(head, mline);
+    if (state && state.owner && a.status === 'pending') {
+      const acts = document.createElement('div');
+      acts.className = 'appr-actions';
+      const ok = document.createElement('button');
+      ok.type = 'button';
+      ok.className = 'approve';
+      ok.textContent = '승인';
+      ok.onclick = () => decideApproval(a, 'approved');
+      const no = document.createElement('button');
+      no.type = 'button';
+      no.className = 'reject';
+      no.textContent = '반려';
+      no.onclick = () => decideApproval(a, 'rejected');
+      acts.append(ok, no);
+      card.append(acts);
+    }
+    box.append(card);
+  }
+}
+
+function openApprovals() {
+  if (!state || !state.owner) return;
+  const dlg = $('#approvalModal');
+  if (!dlg) return;
+  const st = $('#apprStatus');
+  if (st) st.textContent = '';
+  renderApprovals();
+  if (!dlg.open) dlg.showModal();
+}
+
+async function decideApproval(a, decision) {
+  if (!state || !state.owner || !a || busy) return;
+  let reason = '';
+  if (decision === 'rejected') {
+    const r = prompt('반려 사유를 입력하세요. (선택)', '추가 확인 필요');
+    if (r === null) return;
+    reason = r.trim().slice(0, 200);
+  }
+  busy = true;
+  const res = await action('approval_decide', { aid: a.id, decision });
+  if (res.ok) {
+    const mention = approvalMention(a.who);
+    const tag = decision === 'approved' ? '[승인]' : '[반려]';
+    const text =
+      mention + ' ' + tag + ' #' + a.num + ' ' +
+      (decision === 'approved'
+        ? '승인합니다. 진행해 주세요.'
+        : '반려합니다. 사유: ' + (reason || '추가 확인 필요'));
+    const sent = await action('send', { mid: token(), who: '대표', content: text.slice(0, 3000) });
+    busy = false;
+    if (sent.ok) {
+      const st = $('#apprStatus');
+      if (st) {
+        st.textContent =
+          (decision === 'approved' ? '✓ 승인했습니다.' : '✓ 반려했습니다.') + ' ' + mention + '에게 알렸습니다.';
+        st.classList.remove('error');
+      }
+      notice(
+        (decision === 'approved' ? '승인' : '반려') + ' 처리했습니다. ' + mention + '에게 전달합니다.',
+        3000
+      );
+      renderApprovals();
+      forceBottom = true;
+      render();
+      schedulePoll(120);
+    }
+  } else {
+    busy = false;
+    const st = $('#apprStatus');
+    if (st) {
+      st.textContent = res.problem || '승인 처리에 실패했습니다.';
+      st.classList.add('error');
+    }
+  }
+  updateComposer();
 }
 
 /* ---------- 공유 뇌 모달 탭: 결정 기록 · 분야별 위키 ---------- */
@@ -3050,6 +3221,20 @@ function mount() {
       const r = artModal.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
         artModal.close();
+    });
+  }
+
+  const apprBtn = $('#apprBtn');
+  if (apprBtn) apprBtn.onclick = () => openApprovals();
+  const apprModal = $('#approvalModal');
+  if (apprModal) {
+    const apc = $('#apprClose');
+    if (apc) apc.onclick = () => apprModal.close();
+    apprModal.addEventListener('click', e => {
+      if (e.target !== apprModal) return;
+      const r = apprModal.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+        apprModal.close();
     });
   }
 
