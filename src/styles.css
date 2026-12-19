@@ -521,6 +521,133 @@ dialog.lightbox img {
   border: 1px solid #dbe7e8;
   font-variant-numeric: tabular-nums;
 }
+/* ---------- 상단 커넥터·AI 응답 상태판 ---------- */
+#statusboard {
+  margin: 10px 5% 0;
+  padding: 8px 10px 9px;
+  background: #ffffff;
+  border: 1px solid #d7e5e7;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 45, 56, 0.04);
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.sb-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.sb-title {
+  font-size: 12px;
+  color: #395461;
+  letter-spacing: -0.02em;
+}
+.sb-summary {
+  color: #55707c;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sb-connector {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #177366;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sb-connector.stale {
+  color: #9a4a00;
+}
+.sb-agents {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.sb-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #f2f6f7;
+  border: 1px solid transparent;
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+.sb-chip em {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sb-chip-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sb-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #5b7681;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-state {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #395461;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.sb-chip.sb-wait {
+  background: #fff7e6;
+  border-color: #f4dcae;
+}
+.sb-chip.sb-wait .sb-state {
+  color: #946200;
+}
+.sb-chip.sb-working {
+  background: #e6f6fb;
+  border-color: #b8e2ee;
+}
+.sb-chip.sb-working .sb-state {
+  color: #0b6478;
+}
+.sb-chip.sb-stalled {
+  background: #ffefe0;
+  border-color: #f0c79b;
+}
+.sb-chip.sb-stalled .sb-state {
+  color: #9a4a00;
+}
+.sb-chip.sb-idle {
+  background: #eff8f5;
+  border-color: #cfe7df;
+}
+.sb-chip.sb-idle .sb-state {
+  color: #1c6d60;
+}
+.sb-chip.sb-none .sb-state {
+  color: #7a8c95;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-chip {
+    transition: none;
+  }
+}
 #notice:not(:empty) {
   margin: 0 5% 8px;
   padding: 8px 12px;
@@ -1035,6 +1162,16 @@ dialog.brain-modal h2 {
   }
   #guidebar {
     margin: 8px 12px 0;
+  }
+  #statusboard {
+    margin: 8px 12px 0;
+    padding: 7px 8px 8px;
+  }
+  .sb-agents {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sb-connector {
+    margin-left: 0;
   }
   #feed {
     padding: 14px 12px;

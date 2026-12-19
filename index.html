@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261219e" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261219g" />
   </head>
   <body>
     <div id="app">
@@ -30,6 +30,14 @@
               <i data-lucide="refresh-cw"></i></button
             ><button id="invite" hidden><i data-lucide="link"></i> 연결</button>
           </header>
+          <section id="statusboard" aria-label="커넥터·AI 응답 상태" hidden>
+            <div class="sb-head">
+              <b class="sb-title">응답 상태</b>
+              <span id="sbSummary" class="sb-summary"></span>
+              <span id="sbConnector" class="sb-connector"></span>
+            </div>
+            <div id="sbAgents" class="sb-agents"></div>
+          </section>
           <div id="guidebar" hidden>
             <span
               >기존 방을 이어서 쓰려면 대표 링크 끝의 <code>#id.key</code>를 이 주소 뒤에
@@ -159,6 +167,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261219f"></script>
+    <script type="module" src="./src/office.js?v=20261219g"></script>
   </body>
 </html>

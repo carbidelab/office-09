@@ -616,6 +616,228 @@ function syncBadgeTimer() {
   }
 }
 
+/* ---------- 상단 커넥터·AI 응답 상태판 (2026-12-19 Phase-2 3순위) ----------
+   Worker read 응답의 대표 요청 행에 실리는 pcClaimedAt/pickClaimedAt/gemClaimedAt 과
+   최근 메시지(recent/rows)의 응답 상태를 모아, AI 4명의 대기/진행/미수신 경과를 한눈에 보여 준다. */
+const SB_KEYS = ['뮤즈', '피클', 'GPT', 'Gemini'];
+const CONNECTOR_REPLY_WHO = ['PC', 'Codex', '피클', 'Gemini', 'GPT'];
+let sbTimer = null;
+
+function statusRank(kind) {
+  return kind === 'stalled' ? 3 : kind === 'working' ? 2 : kind === 'wait' ? 1 : 0;
+}
+
+function agoText(ms, now) {
+  const sec = Math.max(0, Math.floor((now - ms) / 1000));
+  if (sec < 60) return sec + '초 전';
+  if (sec < 3600) return Math.floor(sec / 60) + '분 전';
+  if (sec < 86400) return Math.floor(sec / 3600) + '시간 전';
+  return Math.floor(sec / 86400) + '일 전';
+}
+
+/* 대표(또는 AI 중계 hop 1)가 이 AI를 부른 요청 메시지인지 */
+function isRequestRow(m, key) {
+  if (!m || typeof m.content !== 'string' || m.who === key) return false;
+  if (!(m.who === '대표' || m.hop === 1)) return false;
+  return targetKeys(m.content).includes(key);
+}
+
+function agentStatusSnapshot(key, rows, now) {
+  const field = CLAIM_FIELD[key];
+  let pending = null;
+  let pendingCount = 0;
+  let reqCount = 0;
+  let lastReplyAt = 0;
+  let lastClaimAt = 0;
+  for (const m of rows) {
+    if (!isRequestRow(m, key)) continue;
+    const age = typeof m.at === 'number' ? now - m.at : Infinity;
+    const claimedAt = field && typeof m[field] === 'number' ? m[field] : null;
+    if (claimedAt && claimedAt > lastClaimAt) lastClaimAt = claimedAt;
+    const reply = findReply(rows, m, key);
+    if (reply) {
+      if (typeof reply.at === 'number' && reply.at > lastReplyAt) lastReplyAt = reply.at;
+      if (age < WAIT_EXPIRE_MS) reqCount++;
+      continue;
+    }
+    const st = badgeState(key, m.at, claimedAt, null, now);
+    if (!st) continue;
+    if (age < WAIT_EXPIRE_MS) reqCount++;
+    pendingCount++;
+    if (
+      !pending ||
+      statusRank(st.kind) > statusRank(pending.kind) ||
+      (st.kind === pending.kind && m.at < pending.at)
+    ) {
+      pending = { ...st, at: m.at, claimedAt };
+    }
+  }
+  const base = {
+    key,
+    label: displayName(key),
+    reqCount,
+    pendingCount,
+    lastReplyAt,
+    lastClaimAt,
+  };
+  if (pending) {
+    return {
+      ...base,
+      kind: pending.kind,
+      text:
+        pending.text +
+        (pendingCount > 1 ? ' · ' + pendingCount + '건' : ''),
+      title:
+        displayName(key) +
+        ' · ' +
+        pending.title +
+        ' · 대기 중인 요청 ' +
+        pendingCount +
+        '건',
+    };
+  }
+  if (lastReplyAt) {
+    return {
+      ...base,
+      kind: 'idle',
+      text: '대기 없음 · 응답 ' + agoText(lastReplyAt, now),
+      title: displayName(key) + ' · 최근 응답 ' + agoText(lastReplyAt, now) + ' · 대기 중인 요청 없음',
+    };
+  }
+  if (lastClaimAt) {
+    return {
+      ...base,
+      kind: 'idle',
+      text: '대기 없음 · 수신 ' + agoText(lastClaimAt, now),
+      title: displayName(key) + ' · 최근 요청 수신 ' + agoText(lastClaimAt, now) + ' · 대기 중인 요청 없음',
+    };
+  }
+  return {
+    ...base,
+    kind: 'none',
+    text: reqCount ? '대기 없음' : '최근 요청 없음',
+    title: displayName(key) + ' · 최근 1시간 요청 없음',
+  };
+}
+
+/* PC 커넥터가 마지막으로 요청을 집어 갔거나 응답한 시각 (없으면 0) */
+function connectorLastActivity(rows) {
+  let last = 0;
+  for (const m of rows) {
+    if (!m) continue;
+    for (const f of ['pcClaimedAt', 'pickClaimedAt', 'gemClaimedAt']) {
+      if (typeof m[f] === 'number' && m[f] > last) last = m[f];
+    }
+    if (m.who !== '대표' && typeof m.at === 'number' && CONNECTOR_REPLY_WHO.includes(m.who)) {
+      if (m.at > last) last = m.at;
+    }
+  }
+  return last;
+}
+
+function stopStatusTimer() {
+  if (sbTimer) clearInterval(sbTimer);
+  sbTimer = null;
+}
+
+function resetStatusBoard() {
+  stopStatusTimer();
+  const board = $('#statusboard');
+  if (board) board.hidden = true;
+  const box = $('#sbAgents');
+  if (box) box.replaceChildren();
+}
+
+function ensureStatusChips() {
+  const box = $('#sbAgents');
+  if (!box) return null;
+  if (box.childElementCount !== SB_KEYS.length) {
+    box.replaceChildren();
+    for (const key of SB_KEYS) {
+      const chip = document.createElement('div');
+      chip.className = 'sb-chip sb-none';
+      chip.dataset.key = key;
+      const em = document.createElement('em');
+      em.className = 'c' + names.indexOf(key);
+      em.textContent = avatar(key);
+      em.setAttribute('aria-hidden', 'true');
+      const body = document.createElement('div');
+      body.className = 'sb-chip-body';
+      const nm = document.createElement('span');
+      nm.className = 'sb-name';
+      nm.textContent = displayName(key);
+      const st = document.createElement('span');
+      st.className = 'sb-state';
+      st.textContent = '확인 중';
+      body.append(nm, st);
+      chip.append(em, body);
+      box.append(chip);
+    }
+  }
+  return box;
+}
+
+function paintStatusBoard() {
+  if (!state || !state.owner) return;
+  const board = $('#statusboard');
+  if (!board || board.hidden) return;
+  if (document.hidden) return;
+  const rows = state.rows || [];
+  const now = Date.now();
+  const box = ensureStatusChips();
+  if (!box) return;
+  let totalReq = 0;
+  let totalPending = 0;
+  let working = 0;
+  for (const chip of box.children) {
+    const key = chip.dataset.key;
+    const s = agentStatusSnapshot(key, rows, now);
+    totalReq += s.reqCount;
+    totalPending += s.pendingCount;
+    if (s.kind === 'working') working++;
+    const cls = 'sb-chip sb-' + s.kind;
+    if (chip.className !== cls) chip.className = cls;
+    chip.title = s.title || s.label;
+    const stateEl = chip.querySelector('.sb-state');
+    if (stateEl && stateEl.textContent !== s.text) stateEl.textContent = s.text;
+  }
+  const sum = $('#sbSummary');
+  if (sum) {
+    sum.textContent = totalReq
+      ? '최근 1시간 요청 ' +
+        totalReq +
+        ' · 응답 ' +
+        (totalReq - totalPending) +
+        ' · 대기 ' +
+        totalPending
+      : '최근 1시간 요청 없음';
+  }
+  const conn = $('#sbConnector');
+  if (conn) {
+    const last = connectorLastActivity(rows);
+    if (!last) {
+      conn.textContent = '커넥터 응답 기록 없음';
+      conn.classList.add('stale');
+    } else {
+      conn.textContent =
+        (working ? '처리 중 · ' : '') + '커넥터 응답 ' + agoText(last, now);
+      conn.classList.toggle('stale', now - last > 10 * 60 * 1000);
+    }
+  }
+}
+
+function renderStatusBoard() {
+  const board = $('#statusboard');
+  if (!board) return;
+  if (!state || !state.owner) {
+    resetStatusBoard();
+    return;
+  }
+  board.hidden = false;
+  paintStatusBoard();
+  if (!sbTimer) sbTimer = setInterval(paintStatusBoard, 1000);
+}
+
 /* 모바일(좁은 화면 또는 터치 기기): Enter=줄바꿈, 전송은 전송 버튼으로만 */
 const MOBILE_MEDIA =
   typeof window.matchMedia === 'function'
@@ -950,6 +1172,7 @@ function applyState(data) {
     }
     renderTeam();
     updateBrainBadge();
+    renderStatusBoard();
     if (first) {
       if (state.owner) localStorage.setItem(saved, id + '.' + key);
       input.disabled = false;
@@ -1034,6 +1257,7 @@ function disconnect() {
   feed.replaceChildren();
   liveBadges = [];
   stopBadgeTimer();
+  resetStatusBoard();
   pendingImage = null;
   renderAttachPreview();
   $('#attachBtn').hidden = true;
@@ -1093,6 +1317,7 @@ async function createRoom() {
   feed.replaceChildren();
   liveBadges = [];
   stopBadgeTimer();
+  resetStatusBoard();
   pendingImage = null;
   renderAttachPreview();
   fresh = true;
@@ -1135,6 +1360,7 @@ async function recoverExpired(source, deadPair) {
   $('#choices').replaceChildren();
   closeMenu();
   renderTeam();
+  resetStatusBoard();
   $('#sync').textContent = '방 만료';
   clearSavedKey(deadPair);
   try {
