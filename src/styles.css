@@ -1412,6 +1412,46 @@ dialog.brain-modal h2 {
   background: #e8ecff;
   color: #3b4ba8;
 }
+/* 서버 린터 guardWarn 경고 배지 (주황=주의, 빨강=규칙 위반) */
+.guard-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 6px;
+  max-width: 100%;
+  margin: 2px 0 4px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: #fff4e5;
+  border: 1px solid #f5b95c;
+  border-left: 4px solid #e08a00;
+  color: #7a4200;
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.guard-warn.severe {
+  background: #ffe9e9;
+  border-color: #ef9a9a;
+  border-left-color: #d32f2f;
+  color: #8b1a1a;
+}
+.guard-warn-head {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.guard-warn-body {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .guard-warn {
+    font-size: 12.5px;
+    padding: 5px 8px;
+  }
+}
 .hop-badge.over {
   background: #eef1f3;
   color: #6a7d88;

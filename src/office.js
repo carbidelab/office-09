@@ -1284,6 +1284,25 @@ function render() {
       };
       meta.append(pb);
     }
+    /* 서버 린터가 AI 답변에 부착한 guardWarn 배열 — 빨간/주황 경고 배지 */
+    if (Array.isArray(m.guardWarn) && m.guardWarn.length) {
+      const warns = m.guardWarn.map(w => String(w || '').trim()).filter(Boolean);
+      if (warns.length) {
+        const gw = document.createElement('div');
+        gw.className = 'guard-warn';
+        gw.setAttribute('role', 'note');
+        if (warns.some(w => /010-|\[승인요청\]|금지|위반/.test(w))) gw.classList.add('severe');
+        gw.title = '서버 린터가 이 AI 답변에서 규칙 위반 소지를 감지했습니다.';
+        const head = document.createElement('span');
+        head.className = 'guard-warn-head';
+        head.textContent = '⚠️ 규칙 경고';
+        const body = document.createElement('span');
+        body.className = 'guard-warn-body';
+        body.textContent = warns.join(' · ');
+        gw.append(head, body);
+        box.append(gw);
+      }
+    }
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
     const caption = typeof m.content === 'string' ? m.content : '';
