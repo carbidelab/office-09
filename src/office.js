@@ -3,25 +3,51 @@ const TUNNEL_BASE_RE = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i;
 let API = DEFAULT_API;
 let tunnelApi = '';
 let apiResolved = null;
+let tunnelCheckedAt = 0;
+const TUNNEL_RECHECK_MS = 10000;
 
 /* GitHub Pages 의 ./api-endpoint.json 을 읽어 cloudflared Quick Tunnel 주소를 API 로 쓴다.
    없거나 헬스체크 실패면 기존 Cloudflare Worker 주소로 폴백. */
+async function loadTunnelApi() {
+  const res = await fetch('./api-endpoint.json?t=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) return '';
+  const info = await res.json();
+  const base = typeof info.api === 'string' ? info.api.trim().replace(/\/+$/, '') : '';
+  if (!TUNNEL_BASE_RE.test(base)) return '';
+  const health = await fetch(base + '/api/_healthcheck', { cache: 'no-store' });
+  if (!health.ok) return '';
+  return base + '/api/office';
+}
+
 function resolveApi() {
   if (apiResolved) return apiResolved;
   apiResolved = (async () => {
     try {
-      const res = await fetch('./api-endpoint.json?t=' + Date.now(), { cache: 'no-store' });
-      if (!res.ok) return;
-      const info = await res.json();
-      const base = typeof info.api === 'string' ? info.api.trim().replace(/\/+$/, '') : '';
-      if (!TUNNEL_BASE_RE.test(base)) return;
-      const health = await fetch(base + '/api/_healthcheck', { cache: 'no-store' });
-      if (!health.ok) return;
-      tunnelApi = base + '/api/office';
-      API = tunnelApi;
+      const t = await loadTunnelApi();
+      tunnelCheckedAt = Date.now();
+      if (t) {
+        tunnelApi = t;
+        API = t;
+      }
     } catch {}
   })();
   return apiResolved;
+}
+
+/* 2026-12-20 2회차: PC 재부팅·터널 재발급(구 터널 HTTP 530) 때 같은 페이지 세션에서도
+   api-endpoint.json 을 다시 읽어 새 터널 주소로 붙는다. 10초 안의 반복 확인은 건너뛴다. */
+async function refreshTunnel() {
+  if (Date.now() - tunnelCheckedAt < TUNNEL_RECHECK_MS) return false;
+  tunnelCheckedAt = Date.now();
+  try {
+    const t = await loadTunnelApi();
+    if (t && t !== tunnelApi) {
+      tunnelApi = t;
+      API = t;
+      return true;
+    }
+  } catch {}
+  return false;
 }
 
 const ICONS = {
@@ -1392,26 +1418,37 @@ async function post(body) {
     const t = await r.text();
     return { r, t };
   };
+  const unusable = o =>
+    !o || !o.r.ok || !(o.r.headers.get('content-type') || '').toLowerCase().includes('application/json');
   let out = null;
   try {
     out = await attempt(API);
   } catch (e) {
+    out = null;
+  }
+  if (unusable(out)) {
     if (tunnelApi && API === tunnelApi) {
-      API = DEFAULT_API;
-      tunnelApi = '';
-      out = await attempt(API);
-    } else {
-      throw e;
+      if (await refreshTunnel()) {
+        try {
+          out = await attempt(tunnelApi);
+        } catch (e) {
+          out = null;
+        }
+      }
+      if (unusable(out)) {
+        API = DEFAULT_API;
+        tunnelApi = '';
+        out = await attempt(API);
+      }
+    } else if (await refreshTunnel()) {
+      try {
+        out = await attempt(tunnelApi);
+      } catch (e) {
+        out = null;
+      }
     }
   }
-  if (tunnelApi && API === tunnelApi) {
-    const ct = (out.r.headers.get('content-type') || '').toLowerCase();
-    if (!out.r.ok || !ct.includes('application/json')) {
-      API = DEFAULT_API;
-      tunnelApi = '';
-      out = await attempt(API);
-    }
-  }
+  if (!out) throw new Error('network');
   const res = out.r;
   let data = null;
   try {
