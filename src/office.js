@@ -1,4 +1,28 @@
-const API = 'https://office-09-api.carbidelab.workers.dev/api/office';
+const DEFAULT_API = 'https://office-09-api.carbidelab.workers.dev/api/office';
+const TUNNEL_BASE_RE = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i;
+let API = DEFAULT_API;
+let tunnelApi = '';
+let apiResolved = null;
+
+/* GitHub Pages 의 ./api-endpoint.json 을 읽어 cloudflared Quick Tunnel 주소를 API 로 쓴다.
+   없거나 헬스체크 실패면 기존 Cloudflare Worker 주소로 폴백. */
+function resolveApi() {
+  if (apiResolved) return apiResolved;
+  apiResolved = (async () => {
+    try {
+      const res = await fetch('./api-endpoint.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const info = await res.json();
+      const base = typeof info.api === 'string' ? info.api.trim().replace(/\/+$/, '') : '';
+      if (!TUNNEL_BASE_RE.test(base)) return;
+      const health = await fetch(base + '/api/_healthcheck', { cache: 'no-store' });
+      if (!health.ok) return;
+      tunnelApi = base + '/api/office';
+      API = tunnelApi;
+    } catch {}
+  })();
+  return apiResolved;
+}
 
 const ICONS = {
   layers:
@@ -1304,6 +1328,11 @@ function touchSync() {
 }
 
 function applyState(data) {
+  if (data && data.unchanged) {
+    live = true;
+    touchSync();
+    return;
+  }
   const first = !state;
   if (!state || data.rev > state.rev) {
     state = data;
@@ -1334,15 +1363,43 @@ function applyState(data) {
 }
 
 async function post(body) {
-  const res = await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    cache: 'no-store',
-  });
+  await resolveApi();
+  const sendTo = target =>
+    fetch(target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+  const attempt = async target => {
+    const r = await sendTo(target);
+    const t = await r.text();
+    return { r, t };
+  };
+  let out = null;
+  try {
+    out = await attempt(API);
+  } catch (e) {
+    if (tunnelApi && API === tunnelApi) {
+      API = DEFAULT_API;
+      tunnelApi = '';
+      out = await attempt(API);
+    } else {
+      throw e;
+    }
+  }
+  if (tunnelApi && API === tunnelApi) {
+    const ct = (out.r.headers.get('content-type') || '').toLowerCase();
+    if (!out.r.ok || !ct.includes('application/json')) {
+      API = DEFAULT_API;
+      tunnelApi = '';
+      out = await attempt(API);
+    }
+  }
+  const res = out.r;
   let data = null;
   try {
-    data = await res.json();
+    data = JSON.parse(out.t);
   } catch {}
   if (!res.ok) {
     const err = new Error('HTTP ' + res.status);
@@ -1539,7 +1596,7 @@ async function recoverExpired(source, deadPair) {
 }
 
 function pollDelay() {
-  return document.hidden ? 5000 : 1800;
+  return document.hidden ? 15000 : 3000;
 }
 
 function schedulePoll(ms) {
@@ -1562,7 +1619,11 @@ async function poll() {
     return;
   }
   pollBusy = true;
-  const res = await action('read', {}, { quiet: true });
+  const res = await action(
+    'read',
+    state && typeof state.rev === 'number' ? { since: state.rev } : {},
+    { quiet: true }
+  );
   pollBusy = false;
   if (res.ok) {
     failCount = 0;
@@ -3513,7 +3574,7 @@ function mount() {
 
   document.addEventListener('visibilitychange', () => {
     if (!state) return;
-    if (document.hidden) schedulePoll(5000);
+    if (document.hidden) schedulePoll(15000);
     else schedulePoll(80);
   });
   window.addEventListener('online', () => {
