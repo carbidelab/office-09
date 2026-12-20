@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261220n" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261220o" />
   </head>
   <body>
     <div id="app">
@@ -97,7 +97,7 @@
           기존 대표 링크(#id.key)를 먼저 복사해 두세요.
         </p>
         <details style="margin:14px 0;border:1px solid #cadae0;border-radius:12px;padding:12px">
-          <summary style="font-weight:bold;cursor:pointer;color:#086e60">통합 PC 키 (명곰쿤·두둥2·두둥3 공통)</summary>
+          <summary style="font-weight:bold;cursor:pointer;color:#086e60">통합 PC 키 (명곰쿤·GPT·제미나이 공통)</summary>
           <p id="modeNote"></p>
           <div>
             <button id="pair09">통합 PC 키 발급</button>
@@ -111,7 +111,7 @@
           </p>
         </details>
         <details style="margin:14px 0;border:1px solid #cadae0;border-radius:12px;padding:12px">
-          <summary style="font-weight:bold;cursor:pointer;color:#086e60">명곰쿤(피클) · 두둥3(Gemini) 연결 시험</summary>
+          <summary style="font-weight:bold;cursor:pointer;color:#086e60">명곰쿤(피클) · 제미나이 연결 시험</summary>
           <p>브라우저 조작 AI용 연결 시험입니다. 자동 감시는 켜지지 않습니다.</p>
           <p>① 링크 발급 → ② 시험 메시지 게시 → ③ 요청문 복사 후 해당 AI에 전달</p>
           <div id="agents"></div>
@@ -138,7 +138,7 @@
         </button>
         <h2 id="brainTitle">🧠 공유 뇌 <span class="brain-sub">(세컨드브레인)</span></h2>
         <p class="brain-lead">
-          4명의 AI(명곰쿤·뮤즈·두둥2·두둥3)가 매번 함께 읽는 공통 기억입니다.
+          4명의 AI(명곰쿤·뮤즈·GPT·제미나이)가 매번 함께 읽는 공통 기억입니다.
         </p>
         <div class="modal-tabs" role="tablist" aria-label="공유 뇌 메뉴">
           <button type="button" class="modal-tab active" role="tab" aria-selected="true" data-tab="brain">🧠 공유 뇌</button>
@@ -238,7 +238,7 @@
         </button>
         <h2 id="orchTitle">🎯 총괄 실행 <span class="brain-sub">한 줄 지시 자동 분배</span></h2>
         <p class="brain-lead">
-          한 줄로 지시하면 총괄(명곰쿤·피클)이 역할별로 나눠 두둥3(Gemini)·두둥2(GPT)·뮤즈에게 위임하고, 결과를 모아 <b>[DONE]</b> 요약을 올립니다.
+          한 줄로 지시하면 총괄(명곰쿤·피클)이 역할별로 나눠 제미나이·GPT·뮤즈에게 위임하고, 결과를 모아 <b>[DONE]</b> 요약을 올립니다.
         </p>
         <textarea id="orchInput" class="orch-input" rows="3" maxlength="600" placeholder="예: 신우정밀 유튜브 릴스 3개 기획하고 대본까지" aria-label="총괄 지시 한 줄"></textarea>
         <div id="orchExamples" class="orch-examples">
@@ -249,8 +249,8 @@
         <div class="orch-guide">
           <b>역할 분배</b>
           <ul>
-            <li><em class="c3">3</em> 두둥3(Gemini) — 고속 리서치·요약·초안</li>
-            <li><em class="c2">2</em> 두둥2(GPT) — 전략기획·개발·논리 검수</li>
+            <li><em class="c3">제</em> 제미나이 — 고속 리서치·요약·초안</li>
+            <li><em class="c2">G</em> GPT — 전략기획·개발·논리 검수</li>
             <li><em class="c0">뮤</em> 뮤즈 — PC 실무·로컬 실행·최종 검수</li>
             <li><em class="c1">명</em> 총괄(명곰쿤·피클) — 분해·위임·<b>[DONE]</b> 요약</li>
           </ul>
@@ -265,6 +265,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261220n"></script>
+    <script type="module" src="./src/office.js?v=20261220o"></script>
   </body>
 </html>

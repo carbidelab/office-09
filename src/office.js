@@ -97,16 +97,16 @@ const AGENTS = [
 const DISPLAY = {
   뮤즈: '뮤즈',
   피클: '명곰쿤(피클)',
-  GPT: '두둥2(GPT)',
-  Codex: '두둥2(GPT)',
-  Gemini: '두둥3(Gemini)',
+  GPT: 'GPT',
+  Codex: 'GPT',
+  Gemini: '제미나이',
 };
 const AVATAR = {
   뮤즈: '뮤',
   피클: '명',
-  GPT: '2',
-  Codex: '2',
-  Gemini: '3',
+  GPT: 'G',
+  Codex: 'G',
+  Gemini: '제',
 };
 const displayName = n => DISPLAY[n] || n || '';
 const avatar = n => AVATAR[n] || (n || '?')[0];
@@ -114,15 +114,11 @@ const mentionLabel = n => '@' + displayName(n);
 /* 멘션 별칭 — 별칭/표시 이름을 표준 멘션(@뮤즈/@피클/@GPT/@Gemini)으로 해석한다. */
 const MENTION_ALIASES = {
   명곰쿤: '피클',
-  덩곰쿤: '피클',
   뮤즈: '뮤즈',
-  두둥: '피클',
   피클: '피클',
   총괄: '피클',
-  두둥2: 'GPT',
   지피티: 'GPT',
   gpt: 'GPT',
-  두둥3: 'Gemini',
   제미나이: 'Gemini',
   gemini: 'Gemini',
   all: 'all',
