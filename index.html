@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261220m" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261220n" />
   </head>
   <body>
     <div id="app">
@@ -88,7 +88,7 @@
         <button id="close" aria-label="닫기"><i data-lucide="x"></i></button>
         <h2>대화방 연결</h2>
         <p>
-          대표와 덩곰쿤(뮤즈) 링크로 대화 전체를 볼 수 있습니다. 테스트 자료만
+          대표와 뮤즈 링크로 대화 전체를 볼 수 있습니다. 테스트 자료만
           사용하세요.
         </p>
         <button id="newroom" type="button">새 방 만들기</button>
@@ -97,7 +97,7 @@
           기존 대표 링크(#id.key)를 먼저 복사해 두세요.
         </p>
         <details style="margin:14px 0;border:1px solid #cadae0;border-radius:12px;padding:12px">
-          <summary style="font-weight:bold;cursor:pointer;color:#086e60">통합 PC 키 (두둥·두둥2·두둥3 공통)</summary>
+          <summary style="font-weight:bold;cursor:pointer;color:#086e60">통합 PC 키 (명곰쿤·두둥2·두둥3 공통)</summary>
           <p id="modeNote"></p>
           <div>
             <button id="pair09">통합 PC 키 발급</button>
@@ -111,16 +111,16 @@
           </p>
         </details>
         <details style="margin:14px 0;border:1px solid #cadae0;border-radius:12px;padding:12px">
-          <summary style="font-weight:bold;cursor:pointer;color:#086e60">두둥(피클) · 두둥3(Gemini) 연결 시험</summary>
+          <summary style="font-weight:bold;cursor:pointer;color:#086e60">명곰쿤(피클) · 두둥3(Gemini) 연결 시험</summary>
           <p>브라우저 조작 AI용 연결 시험입니다. 자동 감시는 켜지지 않습니다.</p>
           <p>① 링크 발급 → ② 시험 메시지 게시 → ③ 요청문 복사 후 해당 AI에 전달</p>
           <div id="agents"></div>
           <p id="agentNote" role="status"></p>
         </details>
-<h3>덩곰쿤(뮤즈) 전용</h3>
-        <button id="guide">덩곰쿤(뮤즈)용 테스트 요청문 복사</button
-        ><button id="guest">덩곰쿤(뮤즈) 링크만 복사</button>
-        <button id="rotate">덩곰쿤(뮤즈) 링크 교체</button>
+<h3>뮤즈 전용</h3>
+        <button id="guide">뮤즈용 테스트 요청문 복사</button
+        ><button id="guest">뮤즈 링크만 복사</button>
+        <button id="rotate">뮤즈 링크 교체</button>
         <h3>내 기기 연결</h3>
         <p>대표 권한이 포함됩니다. 본인 기기에서만 사용하세요.</p>
         <button id="mine">대표 링크 복사</button
@@ -138,7 +138,7 @@
         </button>
         <h2 id="brainTitle">🧠 공유 뇌 <span class="brain-sub">(세컨드브레인)</span></h2>
         <p class="brain-lead">
-          4명의 AI(덩곰쿤·두둥·두둥2·두둥3)가 매번 함께 읽는 공통 기억입니다.
+          4명의 AI(명곰쿤·뮤즈·두둥2·두둥3)가 매번 함께 읽는 공통 기억입니다.
         </p>
         <div class="modal-tabs" role="tablist" aria-label="공유 뇌 메뉴">
           <button type="button" class="modal-tab active" role="tab" aria-selected="true" data-tab="brain">🧠 공유 뇌</button>
@@ -238,7 +238,7 @@
         </button>
         <h2 id="orchTitle">🎯 총괄 실행 <span class="brain-sub">한 줄 지시 자동 분배</span></h2>
         <p class="brain-lead">
-          한 줄로 지시하면 총괄(두둥·피클)이 역할별로 나눠 두둥3(Gemini)·두둥2(GPT)·덩곰쿤(뮤즈)에게 위임하고, 결과를 모아 <b>[DONE]</b> 요약을 올립니다.
+          한 줄로 지시하면 총괄(명곰쿤·피클)이 역할별로 나눠 두둥3(Gemini)·두둥2(GPT)·뮤즈에게 위임하고, 결과를 모아 <b>[DONE]</b> 요약을 올립니다.
         </p>
         <textarea id="orchInput" class="orch-input" rows="3" maxlength="600" placeholder="예: 신우정밀 유튜브 릴스 3개 기획하고 대본까지" aria-label="총괄 지시 한 줄"></textarea>
         <div id="orchExamples" class="orch-examples">
@@ -251,8 +251,8 @@
           <ul>
             <li><em class="c3">3</em> 두둥3(Gemini) — 고속 리서치·요약·초안</li>
             <li><em class="c2">2</em> 두둥2(GPT) — 전략기획·개발·논리 검수</li>
-            <li><em class="c0">덩</em> 덩곰쿤(뮤즈) — PC 실무·로컬 실행·최종 검수</li>
-            <li><em class="c1">두</em> 총괄(피클) — 분해·위임·<b>[DONE]</b> 요약</li>
+            <li><em class="c0">뮤</em> 뮤즈 — PC 실무·로컬 실행·최종 검수</li>
+            <li><em class="c1">명</em> 총괄(명곰쿤·피클) — 분해·위임·<b>[DONE]</b> 요약</li>
           </ul>
           <p>검수 루프 · [검수요청] → [반려]/[수정필요] → 재수정 → 최대 4단계(hop 4) 뒤 자동 종료, [통과]/[DONE]이면 즉시 종료</p>
         </div>
@@ -265,6 +265,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261220m"></script>
+    <script type="module" src="./src/office.js?v=20261220n"></script>
   </body>
 </html>

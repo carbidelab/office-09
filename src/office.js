@@ -95,15 +95,15 @@ const AGENTS = [
 
 /* 표시 전용 이름 매핑 — 내부 who 값과 멘션 키워드(@뮤즈/@GPT/@피클/@Gemini)는 그대로 둔다. */
 const DISPLAY = {
-  뮤즈: '덩곰쿤(뮤즈)',
-  피클: '두둥(피클)',
+  뮤즈: '뮤즈',
+  피클: '명곰쿤(피클)',
   GPT: '두둥2(GPT)',
   Codex: '두둥2(GPT)',
   Gemini: '두둥3(Gemini)',
 };
 const AVATAR = {
-  뮤즈: '덩',
-  피클: '두',
+  뮤즈: '뮤',
+  피클: '명',
   GPT: '2',
   Codex: '2',
   Gemini: '3',
@@ -113,7 +113,8 @@ const avatar = n => AVATAR[n] || (n || '?')[0];
 const mentionLabel = n => '@' + displayName(n);
 /* 멘션 별칭 — 별칭/표시 이름을 표준 멘션(@뮤즈/@피클/@GPT/@Gemini)으로 해석한다. */
 const MENTION_ALIASES = {
-  덩곰쿤: '뮤즈',
+  명곰쿤: '피클',
+  덩곰쿤: '피클',
   뮤즈: '뮤즈',
   두둥: '피클',
   피클: '피클',
@@ -1231,7 +1232,7 @@ function render() {
       const ob = document.createElement('span');
       ob.className = 'orch-badge';
       ob.textContent = '🎯 총괄';
-      ob.title = '총괄(두둥·피클)이 역할별로 나눠 위임하는 지시입니다.';
+      ob.title = '총괄(명곰쿤·피클)이 역할별로 나눠 위임하는 지시입니다.';
       meta.append(ob);
     }
     if (state.owner && m.who === '대표') {
