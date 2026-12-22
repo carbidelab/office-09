@@ -278,7 +278,8 @@ header button {
 #feed {
   overflow: auto;
   flex: 1;
-  padding: 20px 5%;
+  /* 하단 토스트(#notice)가 마지막 버블과 겹치지 않도록 안전 여백 확보 (U3 부수) */
+  padding: 20px 5% 48px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1277,7 +1278,7 @@ dialog.brain-modal h2 {
     margin-left: 0;
   }
   #feed {
-    padding: 10px 10px 12px;
+    padding: 10px 10px 56px;
     gap: 12px;
   }
   #feed .bubble {
@@ -2275,5 +2276,158 @@ dialog.orch-modal {
   .wm-copy-btn {
     padding: 5px 12px;
     font-size: 12px;
+  }
+}
+
+/* ================= 2026-12-23 웹 UI 4안 (G3 · U1 · U2 · U3) ================= */
+
+/* ---------- G3: 터널 장애 폴백 배너 (과거 스냅샷 열람 전용) ---------- */
+#fallbackBanner {
+  margin: 10px 5% 0;
+  padding: 9px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 10px;
+  background: #fff3e0;
+  border: 1px solid #f0b45c;
+  border-left: 5px solid #d97706;
+  border-radius: 10px;
+  color: #7a3d00;
+  font-size: 13px;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+#fallbackBanner .fb-tag {
+  font-weight: 800;
+  font-size: 13.5px;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+#fallbackBanner .fb-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a4a08;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  #fallbackBanner {
+    margin: 6px 10px 0;
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+  #fallbackBanner .fb-tag {
+    font-size: 12.5px;
+    white-space: normal;
+  }
+  #fallbackBanner .fb-meta {
+    font-size: 11.5px;
+  }
+}
+/* 폴백 중 쓰기·승인·재실행 컨트롤 비활성 표시 */
+body.fallback-on #send,
+body.fallback-on #attachBtn,
+body.fallback-on #mentionBtn,
+body.fallback-on #orchBtn,
+body.fallback-on #choices button,
+body.fallback-on .pin-btn,
+body.fallback-on .appr-actions button,
+body.fallback-on .art-actions button {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: none;
+}
+body.fallback-on .input {
+  background: #f1f3f4;
+}
+
+/* ---------- U3: 답변 머리표(#N [프로젝트: … | 세션: …]) → 메타 배지 ---------- */
+.hdr-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  line-height: 1.65;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.hdr-ref {
+  background: #e8ecff;
+  color: #3443a0;
+  border: 1px solid #cfd6fb;
+}
+.hdr-sess {
+  background: #eef3f5;
+  color: #45606b;
+  border: 1px solid #d9e4e8;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  /* 모바일에서는 세션 칩을 생략(업무번호 칩 title에 프로젝트·세션을 담아 둔다) */
+  .hdr-sess {
+    display: none;
+  }
+}
+
+/* ---------- U2: 긴 AI 답변 접기 (12줄 기준 · 결론·승인·막힘 핵심 줄 상시 노출) ---------- */
+.bubble.long-ai {
+  padding-bottom: 8px;
+}
+.bubble.long-ai .bubble-clip {
+  white-space: pre-wrap;
+}
+/* 접힌 상태: 12줄(핵심 줄 포함)로 잘라 보여 준다 */
+.bubble.long-ai:not(.expanded) .bubble-clip {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* 펼친 상태: 원문 전체를 그대로 보여 준다 (line-clamp는 JS apply에서 해제) */
+.bubble.long-ai.expanded .bubble-clip {
+  display: block;
+}
+.bubble.long-ai .bubble-key {
+  margin-top: 6px;
+  padding: 5px 8px 6px;
+  border-left: 3px solid #e0a020;
+  background: #fff9ec;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+.bubble.long-ai .bubble-key-tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #8a5a00;
+  letter-spacing: 0.02em;
+  margin-bottom: 1px;
+  white-space: normal;
+}
+.bubble.long-ai .bubble-key-line {
+  font-weight: 700;
+}
+.bubble.long-ai .bubble-toggle {
+  margin-top: 7px;
+  padding: 3px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  border-radius: 999px;
+  background: #eef4f6;
+  color: #1c4a57;
+  border: 1px solid #d2e0e5;
+  white-space: normal;
+  display: inline-flex;
+}
+.bubble.long-ai .bubble-toggle:hover {
+  filter: none;
+  background: #e2eef1;
+}
+@media (max-width: 760px) {
+  .bubble.long-ai .bubble-toggle {
+    font-size: 12.5px;
+    padding: 4px 12px;
   }
 }

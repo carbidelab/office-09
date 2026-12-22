@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261222a" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261223a" />
   </head>
   <body>
     <div id="app">
@@ -78,6 +78,10 @@
               <i data-lucide="refresh-cw"></i></button
             ><button id="invite" hidden><i data-lucide="link"></i> 연결</button>
           </header>
+          <div id="fallbackBanner" role="alert" hidden>
+            <b class="fb-tag">[연결 장애 ┃ 과거 데이터 열람 중]</b>
+            <span id="fallbackMeta" class="fb-meta"></span>
+          </div>
           <section id="statusboard" aria-label="커넥터·AI 응답 상태" hidden>
             <div class="sb-head" id="sbHead" role="button" tabindex="0" aria-expanded="true">
               <b class="sb-title">응답 상태</b>
@@ -311,6 +315,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261222a"></script>
+    <script type="module" src="./src/office.js?v=20261223a"></script>
   </body>
 </html>

@@ -407,6 +407,10 @@ let autoIssuing = false;
 let pcFull = null;
 let limit = 40;
 let live = false;
+/* G3: 터널 장애로 Worker(과거 스냅샷)에 붙어 읽기 전용으로 내려앉은 상태 */
+let fallbackMode = false;
+let fallbackMeta = null; /* { rev, at } — 폴백 스냅샷의 rev와 마지막 기록 시각 */
+const expandedBubbles = new Set(); /* U2: 펼친 긴 답변 키(재렌더에도 유지) */
 let pollTimer = null;
 let pollBusy = false;
 let failCount = 0;
@@ -590,7 +594,7 @@ function badgeState(key, at, claimedAt, reply, now) {
 }
 
 function badgesFor(m, rows) {
-  const keys = targetKeys(m.content);
+  const keys = requestTargetKeys(m);
   if (!keys.length) return [];
   const now = Date.now();
   const out = [];
@@ -616,7 +620,7 @@ function badgesFor(m, rows) {
 function pendingTargets(m, rows, now) {
   const nowMs = typeof now === 'number' ? now : Date.now();
   const out = [];
-  for (const key of targetKeys(m.content)) {
+  for (const key of requestTargetKeys(m)) {
     if (findReply(rows, m, key)) continue;
     const field = CLAIM_FIELD[key];
     const rawClaim = field && typeof m[field] === 'number' ? m[field] : null;
@@ -696,11 +700,69 @@ function agoText(ms, now) {
   return Math.floor(sec / 86400) + '일 전';
 }
 
-/* 대표(또는 AI 중계 hop 1)가 이 AI를 부른 요청 메시지인지 */
+/* U1: 요청 머리말의 '직접 멘션'만 담당자 판정에 쓴다.
+   맨 앞의 #번호·[릴레이]/[총괄] 태그를 건너뛴 뒤 바로 이어지는 @멘션들만 요청 대상으로 본다.
+   본문 중간에 인용된 '@뮤즈' 같은 문자열은 요청 대상이 아니다(오탐 제거). */
+function headerMentionTargets(content) {
+  let rest = String(content || '').replace(/^\s+/, '');
+  for (;;) {
+    const tag = /^(?:#\d+\s*|\[[^\]\n]{1,24}\]\s*)/u.exec(rest);
+    if (!tag) break;
+    rest = rest.slice(tag[0].length);
+  }
+  const out = [];
+  for (;;) {
+    const mm = /^@([^\s@]+)(?=\s|$)/u.exec(rest);
+    if (!mm) break;
+    const name = resolveTarget(mm[1]);
+    if (!name) break;
+    const list = name === 'all' ? BADGE_KEYS : [name];
+    for (const k of list) if (!out.includes(k)) out.push(k);
+    rest = rest.slice(mm[0].length).replace(/^\s+/, '');
+  }
+  return out;
+}
+
+function requestTargetKeys(m) {
+  if (!m || typeof m.content !== 'string') return [];
+  return headerMentionTargets(m.content);
+}
+
+/* 대표(또는 AI 중계 hop 1)가 이 AI를 부른 요청 메시지인지 — 머리말 직접 멘션만 */
 function isRequestRow(m, key) {
   if (!m || typeof m.content !== 'string' || m.who === key) return false;
   if (!(m.who === '대표' || m.hop === 1)) return false;
-  return targetKeys(m.content).includes(key);
+  return headerMentionTargets(m.content).includes(key);
+}
+
+/* U1: state.conn 하트비트로 커넥터 생존 현황 계산 (신선도 기준 180초 — G1과 동일) */
+const HEARTBEAT_STALE_MS = 180000;
+function connectorHeartbeat(conn, now) {
+  if (!conn || typeof conn !== 'object') return null;
+  const parts = [];
+  let online = 0;
+  let latestAt = 0;
+  const versions = [];
+  for (const key of SB_KEYS) {
+    const e = conn[key];
+    const at = e ? (typeof e.at === 'number' ? e.at : Number(e.at)) : NaN;
+    if (e && e.v && !versions.includes(e.v)) versions.push(e.v);
+    if (!Number.isFinite(at) || at <= 0) {
+      parts.push(displayName(key) + ' 기록 없음');
+      continue;
+    }
+    const fresh = now - at <= HEARTBEAT_STALE_MS;
+    if (fresh) online++;
+    if (at > latestAt) latestAt = at;
+    parts.push(displayName(key) + ' ' + (fresh ? '' : '⚠ ') + agoText(at, now));
+  }
+  if (!latestAt) return null;
+  return {
+    online,
+    total: SB_KEYS.length,
+    latestAt,
+    title: parts.join(' · ') + (versions.length ? ' · v ' + versions.join('/') : ''),
+  };
 }
 
 function agentStatusSnapshot(key, rows, now) {
@@ -879,16 +941,32 @@ function paintStatusBoard() {
   }
   const conn = $('#sbConnector');
   if (conn) {
-    const last = connectorLastActivity(rows);
-    if (!last) {
-      conn.textContent = compact ? '커넥터 기록 없음' : '커넥터 응답 기록 없음';
-      conn.classList.add('stale');
+    /* U1: state.conn(커넥터 하트비트)을 실제로 읽어 4/4 생존·신선도를 표시.
+       conn 기록이 없을 때만 예전의 마지막 요청/응답 시각으로 대체한다. */
+    const hb = connectorHeartbeat(state.conn, now);
+    if (hb) {
+      conn.textContent = compact
+        ? '커넥터 ' + hb.online + '/' + hb.total + ' · ' + agoText(hb.latestAt, now)
+        : '커넥터 ' + hb.online + '/' + hb.total + ' 온라인 · 하트비트 ' + agoText(hb.latestAt, now);
+      conn.title = '커넥터 하트비트 ┃ ' + hb.title;
+      conn.classList.toggle(
+        'stale',
+        hb.online < hb.total || now - hb.latestAt > HEARTBEAT_STALE_MS
+      );
     } else {
-      conn.textContent =
-        (working ? '처리 중 · ' : '') +
-        (compact ? '커넥터 ' : '커넥터 응답 ') +
-        agoText(last, now);
-      conn.classList.toggle('stale', now - last > 10 * 60 * 1000);
+      const last = connectorLastActivity(rows);
+      if (!last) {
+        conn.textContent = compact ? '커넥터 기록 없음' : '커넥터 응답 기록 없음';
+        conn.title = '커넥터 하트비트 기록이 없습니다.';
+        conn.classList.add('stale');
+      } else {
+        conn.textContent =
+          (working ? '처리 중 · ' : '') +
+          (compact ? '커넥터 ' : '커넥터 응답 ') +
+          agoText(last, now);
+        conn.title = '마지막 커넥터 요청/응답 ' + agoText(last, now);
+        conn.classList.toggle('stale', now - last > 10 * 60 * 1000);
+      }
     }
   }
 }
@@ -1005,6 +1083,19 @@ function keepFocus(toEnd) {
 function updateComposer() {
   if (!state) {
     $('#send').disabled = true;
+    return;
+  }
+  if (fallbackMode) {
+    /* G3: 폴백 중에는 쓰기 불가(입력 중인 문안은 그대로 보존) */
+    input.disabled = true;
+    $('#send').disabled = true;
+    const abF = $('#attachBtn');
+    if (abF) abF.disabled = true;
+    const mbF = $('#mentionBtn');
+    if (mbF) mbF.disabled = true;
+    const obF = $('#orchBtn');
+    if (obF) obF.disabled = true;
+    for (const b of $('#choices').children) b.disabled = true;
     return;
   }
   if (!state.owner) {
@@ -1158,6 +1249,128 @@ function msgTime(at) {
   return same ? hm : d.getMonth() + 1 + '.' + d.getDate() + ' ' + hm;
 }
 
+/* ---------- U3: 프로젝트 머리표 분리 · U2: 긴 AI 답변 접기 ---------- */
+
+/* '#N [프로젝트: … | 세션: …]' 머리표를 본문에서 떼어 메타 배지로 옮긴다.
+   원문(state.content)은 그대로 두고 화면에 그릴 때만 분리한다. */
+const PROJECT_HDR_RE = /^\s*#(\d+)\s*\[프로젝트:\s*([^\]\n]+)\]\s*\n?/u;
+function parseProjectHeader(content) {
+  const m = PROJECT_HDR_RE.exec(String(content || ''));
+  if (!m) return null;
+  let project = '';
+  let session = '';
+  for (const part of m[2].split('|')) {
+    const p = part.trim();
+    if (/^세션\s*:/.test(p)) session = p.replace(/^세션\s*:\s*/, '').trim();
+    else if (/^프로젝트\s*:/.test(p)) project = p.replace(/^프로젝트\s*:\s*/, '').trim();
+    else if (!project) project = p;
+  }
+  return { ref: m[1], project, session, body: String(content).slice(m[0].length) };
+}
+
+const LONG_AI_MIN_LINES = 12; /* 표시 줄 수가 이 값 이상인 AI 답변은 기본 접기 */
+const LONG_AI_KEY_MAX = 3;
+const LONG_AI_KEY_PATTERNS = [
+  /^\s*(?:\*\*)?(?:핵심|결론|최종\s*판정|판정)\s*┃/u,
+  /^\s*\[(?:통과|수정필요|보류|승인|반려|승인요청|막힘|완료|실패|최종\s*판정|최종\s*검수[^\]\n]*)\]/u,
+  /^\s*(?:승인\s*요청|승인\s*필요|막힘|진행\s*불가|중단|보류)\s*[:：┃]/u,
+  /\[승인요청\]/u,
+];
+function isKeyLine(line) {
+  return LONG_AI_KEY_PATTERNS.some(re => re.test(line));
+}
+
+/* 현재 화면 폭 기준 한 줄에 들어가는 글자 수로 줄바꿈(표시 줄)을 추정한다. */
+function visualLineBudget() {
+  const feedEl = $('#feed');
+  const w = feedEl && feedEl.clientWidth ? feedEl.clientWidth : 360;
+  const mobile = MOBILE_MEDIA.matches;
+  const bubbleW = Math.max(160, Math.min(720, w * (mobile ? 0.86 : 0.78)) - 28);
+  const fs = mobile ? 16 : 15;
+  return Math.max(8, Math.floor(bubbleW / (fs * 0.92)));
+}
+function visualLineCount(text, perLine) {
+  let n = 0;
+  for (const l of String(text || '').split('\n')) {
+    n += Math.max(1, Math.ceil(l.length / perLine));
+  }
+  return n;
+}
+
+function attachBubbleBody(bubble, caption, m) {
+  const perLine = visualLineBudget();
+  const lines = caption.split('\n');
+  const totalVisual = visualLineCount(caption, perLine);
+  const longAi = m.who !== '대표' && totalVisual >= LONG_AI_MIN_LINES;
+  if (!longAi) {
+    bubble.textContent = caption;
+    return;
+  }
+  /* 접힌 12줄 영역 밖으로 밀린 결론·승인·막힘 핵심 줄을 찾아 접힌 상태에서도 노출한다. */
+  let used = 0;
+  let cut = lines.length;
+  for (let i = 0; i < lines.length; i++) {
+    const lv = Math.max(1, Math.ceil(lines[i].length / perLine));
+    if (used + lv > LONG_AI_MIN_LINES) {
+      cut = i;
+      break;
+    }
+    used += lv;
+  }
+  const keyTexts = [];
+  for (let i = cut; i < lines.length && keyTexts.length < LONG_AI_KEY_MAX; i++) {
+    const t = lines[i].trim();
+    if (t && isKeyLine(t)) keyTexts.push(t);
+  }
+  const clampLines = Math.max(6, LONG_AI_MIN_LINES - keyTexts.length);
+  const clipEl = document.createElement('div');
+  clipEl.className = 'bubble-clip';
+  clipEl.textContent = caption;
+  clipEl.style.setProperty('-webkit-line-clamp', String(clampLines));
+  bubble.append(clipEl);
+  let keyEl = null;
+  if (keyTexts.length) {
+    keyEl = document.createElement('div');
+    keyEl.className = 'bubble-key';
+    const tag = document.createElement('span');
+    tag.className = 'bubble-key-tag';
+    tag.textContent = '핵심 줄';
+    keyEl.append(tag);
+    for (const t of keyTexts) {
+      const ln = document.createElement('div');
+      ln.className = 'bubble-key-line';
+      ln.textContent = t;
+      keyEl.append(ln);
+    }
+    bubble.append(keyEl);
+  }
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'bubble-toggle';
+  bubble.append(btn);
+  const key = m.mid || 'n' + m.num;
+  const apply = () => {
+    const exp = expandedBubbles.has(key);
+    bubble.classList.toggle('expanded', exp);
+    clipEl.style.setProperty('-webkit-line-clamp', exp ? 'unset' : String(clampLines));
+    if (keyEl) keyEl.hidden = exp;
+    btn.setAttribute('aria-expanded', String(exp));
+    btn.textContent = exp
+      ? '접기 ▴'
+      : '원문 펼치기 · ' + String(caption.length).toLocaleString('ko-KR') + '자 ▾';
+  };
+  btn.onmousedown = e => e.preventDefault();
+  btn.onclick = e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (expandedBubbles.has(key)) expandedBubbles.delete(key);
+    else expandedBubbles.add(key);
+    apply();
+  };
+  bubble.classList.add('long-ai');
+  apply();
+}
+
 function render() {
   if (!state) return;
   const rows = state.rows || [];
@@ -1206,6 +1419,8 @@ function render() {
   const frag = document.createDocumentFragment();
   for (let idx = start; idx < rows.length; idx++) {
     const m = rows[idx];
+    const rawContent = typeof m.content === 'string' ? m.content : '';
+    const hdr = parseProjectHeader(rawContent);
     const direct = m.who === 'PC' || m.who === 'Codex';
     const i = direct ? 1 : names.indexOf(m.who);
     const self = (i < 0) === state.owner;
@@ -1233,6 +1448,25 @@ function render() {
     time.textContent = '#' + m.num + ' · ' + msgTime(m.at);
     time.dateTime = new Date(m.at).toISOString();
     meta.append(strong, time);
+    /* U3: 본문의 '#N [프로젝트: … | 세션: …]' 머리표를 메타 배지로 오린다. */
+    if (hdr) {
+      const rc = document.createElement('span');
+      rc.className = 'hdr-chip hdr-ref';
+      rc.textContent = '↩ 업무 #' + hdr.ref;
+      rc.title =
+        '답변 대상 업무 #' +
+        hdr.ref +
+        (hdr.project ? ' · 프로젝트: ' + hdr.project : '') +
+        (hdr.session ? ' · 세션: ' + hdr.session : '');
+      meta.append(rc);
+      if (hdr.session) {
+        const sc = document.createElement('span');
+        sc.className = 'hdr-chip hdr-sess';
+        sc.textContent = '세션 ' + hdr.session;
+        sc.title = '프로젝트: ' + (hdr.project || '-') + ' · 세션: ' + hdr.session;
+        meta.append(sc);
+      }
+    }
     const latency = latencyFor(m, rows);
     if (latency) {
       const lb = document.createElement('span');
@@ -1295,7 +1529,7 @@ function render() {
       const pb = document.createElement('button');
       pb.type = 'button';
       pb.className = 'pin-btn' + (pinned ? ' pinned' : '');
-      pb.disabled = pinned;
+      pb.disabled = pinned || fallbackMode;
       pb.title = pinned ? '결과물함에 담김' : '결과물함에 담기';
       pb.setAttribute('aria-label', pb.title);
       pb.textContent = pinned ? '📌 담김' : '📌 담기';
@@ -1328,9 +1562,10 @@ function render() {
     }
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
-    const caption = typeof m.content === 'string' ? m.content : '';
+    /* U3: 머리표를 뺀 본문부터 버블이 시작한다. */
+    const caption = hdr ? hdr.body : rawContent;
     const hideCaption = !!m.image && caption === '📷';
-    if (caption && !hideCaption) bubble.textContent = caption;
+    if (caption && !hideCaption) attachBubbleBody(bubble, caption, m);
     if (m.image) {
       const img = document.createElement('img');
       img.className = 'msg-img';
@@ -1338,7 +1573,7 @@ function render() {
       img.alt = '첨부 사진';
       img.loading = 'lazy';
       img.title = '클릭해서 크게 보기';
-      if (bubble.textContent) img.classList.add('has-caption');
+      if (caption && !hideCaption) img.classList.add('has-caption');
       img.onclick = () => openLightbox(m.image);
       bubble.append(img);
     }
@@ -1366,7 +1601,92 @@ function touchSync() {
     minute: '2-digit',
     second: '2-digit',
   });
-  $('#sync').textContent = (live ? '실시간' : '동기화') + ' · ' + t;
+  $('#sync').textContent = (fallbackMode ? '과거 열람(폴백)' : live ? '실시간' : '동기화') + ' · ' + t;
+}
+
+/* ---------- G3: 터널 장애 폴백(Worker 과거 스냅샷) 읽기 전용 모드 ---------- */
+
+function snapshotAtOf(data) {
+  let at = 0;
+  for (const r of (data && data.rows) || []) {
+    const t = r && typeof r.at === 'number' ? r.at : Number(r && r.at);
+    if (Number.isFinite(t) && t > at) at = t;
+  }
+  return at || 0;
+}
+
+function paintFallbackBanner() {
+  const el = $('#fallbackBanner');
+  if (!el) return;
+  el.hidden = !fallbackMode;
+  if (!fallbackMode) return;
+  const meta = $('#fallbackMeta');
+  if (!meta) return;
+  const parts = [];
+  if (fallbackMeta && typeof fallbackMeta.rev === 'number') parts.push('스냅샷 rev ' + fallbackMeta.rev);
+  if (fallbackMeta && fallbackMeta.at) parts.push('기준 ' + msgTime(fallbackMeta.at));
+  parts.push('읽기 전용 · 터널 복구 시 자동 해제');
+  meta.textContent = '┃ ' + parts.join(' · ');
+}
+
+function applyFallbackUi() {
+  const on = fallbackMode;
+  document.body.classList.toggle('fallback-on', on);
+  paintFallbackBanner();
+  if (!state) return;
+  if (on) {
+    input.disabled = true;
+    $('#send').disabled = true;
+    const ab = $('#attachBtn');
+    if (ab) ab.disabled = true;
+    const mb = $('#mentionBtn');
+    if (mb) mb.disabled = true;
+    const ob = $('#orchBtn');
+    if (ob) ob.disabled = true;
+    for (const b of $('#choices').children) b.disabled = true;
+    for (const b of document.querySelectorAll('#feed .pin-btn:not(.pinned)')) b.disabled = true;
+    const hint = $('#hint');
+    if (hint) hint.textContent = '연결 장애 ┃ 과거 데이터 열람 중 · 읽기 전용 (터널 복구 후 쓰기·승인 재개)';
+    if ($('#approvalModal') && $('#approvalModal').open) renderApprovals();
+  } else {
+    input.disabled = false;
+    const ab = $('#attachBtn');
+    if (ab) ab.disabled = false;
+    const mb = $('#mentionBtn');
+    if (mb) mb.disabled = false;
+    const ob = $('#orchBtn');
+    if (ob) ob.disabled = false;
+    for (const b of document.querySelectorAll('#feed .pin-btn:not(.pinned)')) b.disabled = false;
+    if ($('#approvalModal') && $('#approvalModal').open) renderApprovals();
+    updateComposer();
+  }
+}
+
+function enterFallback(data) {
+  const was = fallbackMode;
+  fallbackMode = true;
+  if (data && !data.unchanged && typeof data.rev === 'number') {
+    fallbackMeta = { rev: data.rev, at: snapshotAtOf(data) };
+  }
+  if (!was) notice('연결 장애 ┃ 과거 데이터 열람 중 (읽기 전용)', 3500);
+  applyFallbackUi();
+  if (was) paintFallbackBanner();
+}
+
+function exitFallback() {
+  if (!fallbackMode) return;
+  fallbackMode = false;
+  fallbackMeta = null;
+  applyFallbackUi();
+  notice('터널 연결이 복구되었습니다. 최신 상태로 다시 동기화합니다.', 3000);
+}
+
+function resetFallback() {
+  fallbackMode = false;
+  fallbackMeta = null;
+  document.body.classList.remove('fallback-on');
+  const el = $('#fallbackBanner');
+  if (el) el.hidden = true;
 }
 
 function applyState(data) {
@@ -1376,7 +1696,9 @@ function applyState(data) {
     return;
   }
   const first = !state;
-  if (!state || data.rev > state.rev) {
+  /* G3: 폴백(Worker 스냅샷)으로 내려앉을 땐 rev가 더 낮아도 그 스냅샷을 화면에 보여 준다. */
+  const acceptOlder = fallbackMode && !!state && typeof data.rev === 'number' && data.rev < state.rev;
+  if (!state || data.rev > state.rev || acceptOlder) {
     state = data;
     if (state.owner) {
       agentPanel();
@@ -1399,6 +1721,7 @@ function applyState(data) {
     }
     render();
     if (state.owner) autoIssueSetup();
+    if (fallbackMode) applyFallbackUi();
   }
   live = true;
   touchSync();
@@ -1414,37 +1737,52 @@ async function post(body) {
       cache: 'no-store',
     });
   const attempt = async target => {
-    const r = await sendTo(target);
-    const t = await r.text();
-    return { r, t };
+    try {
+      const r = await sendTo(target);
+      const t = await r.text();
+      return { r, t, target };
+    } catch (e) {
+      return null;
+    }
   };
   const unusable = o =>
     !o || !o.r.ok || !(o.r.headers.get('content-type') || '').toLowerCase().includes('application/json');
+  const tryUsable = async target => {
+    const o = await attempt(target);
+    return unusable(o) ? null : o;
+  };
+
   let out = null;
-  try {
-    out = await attempt(API);
-  } catch (e) {
-    out = null;
-  }
-  if (unusable(out)) {
-    if (tunnelApi && API === tunnelApi) {
-      if (await refreshTunnel()) {
-        try {
-          out = await attempt(tunnelApi);
-        } catch (e) {
-          out = null;
+  if (fallbackMode) {
+    /* G3: 폴백 중엔 10초 스로틀로 터널 복구를 먼저 시도하고, 안 되면 Worker 스냅샷으로 읽기만 한다. */
+    if (Date.now() - tunnelCheckedAt >= TUNNEL_RECHECK_MS) {
+      tunnelCheckedAt = Date.now();
+      let t = '';
+      try {
+        t = await loadTunnelApi();
+      } catch {}
+      if (t) {
+        const ok = await tryUsable(t);
+        if (ok) {
+          tunnelApi = t;
+          API = t;
+          out = ok;
         }
       }
-      if (unusable(out)) {
-        API = DEFAULT_API;
-        tunnelApi = '';
-        out = await attempt(API);
-      }
-    } else if (await refreshTunnel()) {
-      try {
-        out = await attempt(tunnelApi);
-      } catch (e) {
-        out = null;
+    }
+    if (!out) out = await attempt(DEFAULT_API);
+  } else {
+    out = await tryUsable(API);
+    if (!out) {
+      if (tunnelApi && API === tunnelApi) {
+        if (await refreshTunnel()) out = await tryUsable(tunnelApi);
+        if (!out) {
+          API = DEFAULT_API;
+          tunnelApi = '';
+          out = await attempt(API);
+        }
+      } else if (await refreshTunnel()) {
+        out = await tryUsable(tunnelApi);
       }
     }
   }
@@ -1471,10 +1809,20 @@ async function post(body) {
     err.invalid = true;
     throw err;
   }
+  /* G3: 응답 출처가 Worker(과거 스냅샷)면 읽기 전용 폴백, 터널이면 자동 해제 */
+  if (out.target === DEFAULT_API) enterFallback(data);
+  else if (fallbackMode) exitFallback();
   return data;
 }
 
+const READ_ONLY_ACTS = new Set(['read', 'artifacts', 'wiki']);
+
 async function action(act, extra = {}, opts = {}) {
+  /* G3: 폴백(과거 데이터 열람 중) 중에는 쓰기·승인·재실행을 서버로 보내지 않는다. */
+  if (fallbackMode && !READ_ONLY_ACTS.has(act)) {
+    notice('연결 장애 ┃ 과거 데이터 열람 중에는 실행할 수 없습니다. 터널 복구 후 다시 시도해 주세요.', 3500);
+    return { ok: false, blocked: true };
+  }
   let data;
   try {
     data = await post({ id, key, action: act, ...extra });
@@ -1503,6 +1851,7 @@ async function action(act, extra = {}, opts = {}) {
 
 function disconnect() {
   live = false;
+  resetFallback();
   clearTimeout(pollTimer);
   pollTimer = null;
   state = null;
@@ -1569,6 +1918,7 @@ async function createRoom() {
   if (creating) return;
   creating = true;
   live = false;
+  resetFallback();
   clearTimeout(pollTimer);
   pollTimer = null;
   state = null;
@@ -1618,6 +1968,7 @@ async function createRoom() {
 
 async function recoverExpired(source, deadPair) {
   live = false;
+  resetFallback();
   clearTimeout(pollTimer);
   pollTimer = null;
   state = null;
@@ -1689,7 +2040,7 @@ async function poll() {
   } else if (res.network) {
     failCount++;
     live = false;
-    $('#sync').textContent = '재연결 중…';
+    $('#sync').textContent = fallbackMode ? '과거 열람 · 재연결 중…' : '재연결 중…';
     if (failCount >= 5 && !netNotice) {
       netNotice = true;
       notice('연결이 불안정합니다. 자동으로 다시 시도 중입니다.');
@@ -1707,6 +2058,10 @@ async function poll() {
 
 async function submit() {
   if (!state || busy) return;
+  if (fallbackMode) {
+    notice('연결 장애 ┃ 과거 데이터 열람 중에는 전송할 수 없습니다. 터널 복구 후 다시 시도해 주세요.', 3500);
+    return;
+  }
   if (menuOpen) closeMenu();
   const hadOrch = /(^|\s)@총괄(?=\s|$)/u.test(input.value);
   const content = withOrchTag(
@@ -2808,6 +3163,10 @@ function openArtifacts() {
 
 async function pinMessage(m) {
   if (!state || !state.owner || busy) return;
+  if (fallbackMode) {
+    notice('연결 장애 ┃ 과거 데이터 열람 중에는 결과물함에 담을 수 없습니다.', 3000);
+    return;
+  }
   if (!m || typeof m.content !== 'string' || !m.content.trim()) return;
   busy = true;
   const res = await action('artifact', {
@@ -2911,11 +3270,15 @@ function renderApprovals() {
       ok.type = 'button';
       ok.className = 'approve';
       ok.textContent = '승인';
+      ok.disabled = fallbackMode;
+      ok.title = fallbackMode ? '연결 장애 중에는 승인할 수 없습니다.' : '';
       ok.onclick = () => decideApproval(a, 'approved');
       const no = document.createElement('button');
       no.type = 'button';
       no.className = 'reject';
       no.textContent = '반려';
+      no.disabled = fallbackMode;
+      no.title = fallbackMode ? '연결 장애 중에는 반려할 수 없습니다.' : '';
       no.onclick = () => decideApproval(a, 'rejected');
       acts.append(ok, no);
       card.append(acts);
@@ -2936,6 +3299,10 @@ function openApprovals() {
 
 async function decideApproval(a, decision) {
   if (!state || !state.owner || !a || busy) return;
+  if (fallbackMode) {
+    notice('연결 장애 ┃ 과거 데이터 열람 중에는 승인·반려할 수 없습니다. 터널 복구 후 다시 시도해 주세요.', 3500);
+    return;
+  }
   let reason = '';
   if (decision === 'rejected') {
     const r = prompt('반려 사유를 입력하세요. (선택)', '추가 확인 필요');
@@ -3263,6 +3630,10 @@ async function deleteWikiPage() {
 
 function openOrch() {
   if (!state || !state.owner) return;
+  if (fallbackMode) {
+    notice('연결 장애 ┃ 과거 데이터 열람 중에는 총괄 실행을 보낼 수 없습니다.', 3000);
+    return;
+  }
   const dlg = $('#orchDialog');
   if (!dlg) return;
   const st = $('#orchStatus');
@@ -3274,6 +3645,10 @@ function openOrch() {
 
 async function sendOrch() {
   if (!state || !state.owner) return;
+  if (fallbackMode) {
+    notice('연결 장애 ┃ 과거 데이터 열람 중에는 총괄 실행을 보낼 수 없습니다.', 3000);
+    return;
+  }
   const st = $('#orchStatus');
   const raw = ($('#orchInput').value || '').replace(/\s+/g, ' ').trim();
   if (raw === '') {
