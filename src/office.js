@@ -994,13 +994,17 @@ function renderStatusBoard() {
   ensureWorkTicker();
 }
 
-/* 모바일(좁은 화면 또는 터치 기기): Enter=줄바꿈, 전송은 전송 버튼으로만 */
+/* 모바일(터치 기기 또는 협폭 화면): Enter=줄바꿈 유지, 전송은 전송 버튼으로만. PC만 Enter 전송 */
 const MOBILE_MEDIA =
   typeof window.matchMedia === 'function'
     ? window.matchMedia('(max-width: 760px), (pointer: coarse)')
     : { matches: false };
-const mobileComposer = () => !!MOBILE_MEDIA.matches;
 const MAX_INPUT_LINES = 6;
+const mobileComposer = () =>
+  !!MOBILE_MEDIA.matches ||
+  (typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches) ||
+  window.innerWidth <= 820;
 
 function syncEnterKeyHint() {
   input.setAttribute('enterkeyhint', mobileComposer() ? 'enter' : 'send');
@@ -3758,7 +3762,8 @@ function mount() {
     const orchInput = $('#orchInput');
     if (orchInput)
       orchInput.addEventListener('keydown', e => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !mobileComposer()) {
+        if (e.isComposing || e.keyCode === 229 || e.key === 'Process') return;
+        if (e.key === 'Enter' && !e.shiftKey && !mobileComposer()) {
           e.preventDefault();
           sendOrch();
         }
@@ -3849,7 +3854,8 @@ function mount() {
     updateMenuFromInput();
   });
   input.addEventListener('keydown', e => {
-    const composing = e.isComposing || e.keyCode === 229 || e.key === 'Process';
+    /* 한글 IME 조합 중 Enter 는 조합 확정용 — 절대 전송하지 않는다 */
+    if (e.isComposing || e.keyCode === 229 || e.key === 'Process') return;
     const mobile = mobileComposer();
     if (menuOpen) {
       if (e.key === 'ArrowDown') {
@@ -3868,22 +3874,20 @@ function mount() {
         return;
       }
       /* 모바일에서는 Enter가 줄바꿈이어야 하므로 멘션 확정은 Tab(또는 항목 탭)으로만 */
-      if ((e.key === 'Tab' || (e.key === 'Enter' && !mobile)) && !composing) {
-        if (menuChoices.length) {
-          e.preventDefault();
-          const pick =
-            menuChoices[Math.max(0, Math.min(menuIndex, menuChoices.length - 1))];
-          applyMention(pick.name);
-          return;
-        }
+      if ((e.key === 'Tab' || (e.key === 'Enter' && !mobile)) && menuChoices.length) {
+        e.preventDefault();
+        const pick =
+          menuChoices[Math.max(0, Math.min(menuIndex, menuChoices.length - 1))];
+        applyMention(pick.name);
+        return;
       }
     }
-    if (e.key === 'Enter' && !composing) {
-      if (mobile) return; /* 줄바꿈 허용 · 전송은 오른쪽 전송 버튼으로만 */
-      if (!e.shiftKey) {
-        e.preventDefault();
-        submit();
-      }
+    /* PC: Enter = 전송 / Shift+Enter = 줄바꿈(기본 동작 유지). 모바일 터치·협폭: Enter = 줄바꿈 유지, 전송은 버튼으로만 */
+    if (e.key === 'Enter') {
+      if (mobile) return;
+      if (e.shiftKey) return;
+      e.preventDefault();
+      submit();
     }
   });
 
