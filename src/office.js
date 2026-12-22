@@ -2072,6 +2072,51 @@ function copyText(text, msg) {
   } else fallbackCopy(text, done);
 }
 
+/* ---------- 📘 작업 사용설명서 (사이드바 접기/펼치기 · 원클릭 복사, 2026-12-22) ---------- */
+function copyManual(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return new Promise((resolve, reject) => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {}
+    ta.remove();
+    if (ok) resolve();
+    else reject(new Error('copy failed'));
+  });
+}
+
+function wireWorkManual() {
+  const manual = $('#workManual');
+  if (!manual) return;
+  manual.addEventListener('click', e => {
+    const btn = e.target.closest('.wm-copy-btn');
+    if (!btn || !manual.contains(btn)) return;
+    const text = btn.dataset.copy || '';
+    if (!text) return;
+    const label = btn.dataset.label || btn.textContent.trim() || '복사';
+    btn.dataset.label = label;
+    const restore = (cls, msg) => {
+      btn.textContent = msg;
+      btn.classList.add(cls);
+      clearTimeout(btn._wmTimer);
+      btn._wmTimer = setTimeout(() => {
+        btn.textContent = label;
+        btn.classList.remove(cls);
+      }, 1600);
+    };
+    copyManual(text)
+      .then(() => restore('done', '복사됨 ✓'))
+      .catch(() => restore('fail', '복사 실패'));
+  });
+}
+
 function roomUrl(k) {
   return base + '#' + id + '.' + k;
 }
@@ -3273,6 +3318,7 @@ function mount() {
   updateBrainBadge();
   startUsagePolling();
 
+  wireWorkManual();
   const brainBtn = $('#brainBtn');
   if (brainBtn) brainBtn.onclick = () => openBrain();
   const brainModal = $('#brainModal');

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261220p" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261222a" />
   </head>
   <body>
     <div id="app">
@@ -19,6 +19,52 @@
             <span class="brain-title">🧠 공유 뇌</span>
             <span id="brainMeta" class="brain-meta">불러오는 중</span>
           </button>
+          <details id="workManual" class="work-manual">
+            <summary class="wm-summary">
+              <span class="wm-title">📘 작업 사용설명서</span>
+              <span class="wm-hint wm-hint-open">눌러서 펼치기 ▾</span>
+              <span class="wm-hint wm-hint-close">접기 ▴</span>
+            </summary>
+            <div class="wm-body">
+              <section class="wm-sec">
+                <h3 class="wm-h">[신우정밀 사진폴더 → GPT 초안]</h3>
+                <p class="wm-line">┃ PC 경로: <code class="wm-code">바탕 화면\ai작업 관련\신우정밀 블로그\YYYY.MM.DD 작업명\</code></p>
+                <p class="wm-label">복사 1 ┃ 폴더 통째 · 최대 10장</p>
+                <div class="wm-copy">
+                  <code class="wm-code wm-quote">@GPT [사진폴더: 2026.12.22 폼툴] shinwoo-tool 초안 작성해 줘.</code>
+                  <button type="button" class="wm-copy-btn" data-copy="@GPT [사진폴더: 2026.12.22 폼툴] shinwoo-tool 초안 작성해 줘.">복사</button>
+                </div>
+                <p class="wm-label">복사 2 ┃ 특정 파일 지정</p>
+                <div class="wm-copy">
+                  <code class="wm-code wm-quote">@GPT [사진: 2026.12.22 폼툴/파일명.jpg] 이 사진으로 설명 써 줘.</code>
+                  <button type="button" class="wm-copy-btn" data-copy="@GPT [사진: 2026.12.22 폼툴/파일명.jpg] 이 사진으로 설명 써 줘.">복사</button>
+                </div>
+                <p class="wm-label">복사 3 ┃ 피클에게 폴더명만</p>
+                <div class="wm-copy">
+                  <code class="wm-code wm-quote">2026.12.22 폼툴</code>
+                  <button type="button" class="wm-copy-btn" data-copy="2026.12.22 폼툴">복사</button>
+                </div>
+                <p class="wm-line wm-note">┃ 제한: <code class="wm-code">.jpg/.jpeg/.png/.webp</code> · 최대 10장 · 1280px 축소 · 도면/상호/수기 메모 제외 확인</p>
+              </section>
+              <section class="wm-sec">
+                <h3 class="wm-h">[협동방 역할 한눈에 (#22185)]</h3>
+                <ul class="wm-roles">
+                  <li><b>피클 1(명곰쿤)</b> ┃ 당근 총괄 · 명령 전달 · 피클 2·3 분배 · 취합 보고</li>
+                  <li><b>피클 2·3(덩곰쿤·어머니)</b> ┃ 지정 범위 당근 업무 → 피클 1 보고</li>
+                  <li><b>제미나이</b> ┃ 구글 검색 자료 수집 전담 (<code class="wm-code">확인 안 됨</code> 표기 · 결론/원고 X)</li>
+                  <li><b>GPT</b> ┃ 자료 검토 + 블로그 초안·최종 문안 (<code class="wm-code">mhoon91 v4</code> · <code class="wm-code">soldup 평서체</code> · <code class="wm-code">shinwoo-tool B2B</code>)</li>
+                  <li><b>뮤즈</b> ┃ 네이버 3블로그 · 브랜드커넥트 직접 입력/화면 확인 (임의 수정 X)</li>
+                </ul>
+              </section>
+              <section class="wm-sec">
+                <h3 class="wm-h">[제미나이 검색 명령 복사 템플릿]</h3>
+                <div class="wm-copy">
+                  <code class="wm-code wm-quote">[주제]에 관한 자료를 구글 검색으로 찾아 주세요. 공식 자료를 우선하고, 각 결과마다 제목, URL, 게시기관, 확인 가능한 핵심 내용, 게시일을 정리해 주세요. 자료에 직접 적혀 있지 않은 내용은 추측하지 말고 ‘확인 안 됨’이라고 표시해 주세요. 최종 결론이나 블로그 원고는 작성하지 않아도 됩니다.</code>
+                  <button type="button" class="wm-copy-btn" data-copy="[주제]에 관한 자료를 구글 검색으로 찾아 주세요. 공식 자료를 우선하고, 각 결과마다 제목, URL, 게시기관, 확인 가능한 핵심 내용, 게시일을 정리해 주세요. 자료에 직접 적혀 있지 않은 내용은 추측하지 말고 ‘확인 안 됨’이라고 표시해 주세요. 최종 결론이나 블로그 원고는 작성하지 않아도 됩니다.">복사</button>
+                </div>
+              </section>
+            </div>
+          </details>
           <small>업무 분담</small>
           <div id="team"></div>
           <footer>시범 운영 · 텍스트 전용<br />최근 100건 이내 보관</footer>
@@ -265,6 +311,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261220p"></script>
+    <script type="module" src="./src/office.js?v=20261222a"></script>
   </body>
 </html>

@@ -2042,3 +2042,238 @@ dialog.orch-modal {
     font-size: 12px;
   }
 }
+
+/* ---------- 📘 작업 사용설명서 (사이드바 접기/펼치기, 2026-12-22) ---------- */
+.work-manual {
+  margin-top: 8px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #eaf4f6;
+  flex-shrink: 0;
+  text-align: left;
+}
+.work-manual > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 6px;
+  padding: 9px 11px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 11px;
+}
+.work-manual > summary::-webkit-details-marker {
+  display: none;
+}
+.work-manual > summary:hover {
+  background: rgba(118, 236, 210, 0.12);
+}
+.work-manual[open] > summary {
+  background: rgba(118, 236, 210, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 11px 11px 0 0;
+}
+.wm-title {
+  font-size: 13.5px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: #e2fbf5;
+}
+.wm-hint {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #a8d6cc;
+  white-space: nowrap;
+}
+.wm-hint-close {
+  display: none;
+}
+.work-manual[open] .wm-hint-open {
+  display: none;
+}
+.work-manual[open] .wm-hint-close {
+  display: inline;
+}
+.wm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(40vh, 380px);
+  overflow-y: auto;
+  padding: 9px 9px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.wm-sec {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  padding: 8px 9px 9px;
+}
+.work-manual .wm-h {
+  margin: 0 0 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  color: #98f4df;
+  word-break: keep-all;
+}
+.work-manual p {
+  margin: 0;
+}
+.work-manual .wm-line {
+  color: #e4f2f5;
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.work-manual .wm-label {
+  margin: 6px 0 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #b9dfd7;
+  word-break: keep-all;
+}
+.work-manual .wm-note {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+  color: #cfe3e8;
+  font-size: 11.5px;
+}
+.work-manual code.wm-code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  background: rgba(0, 0, 0, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  padding: 1px 4px;
+  color: #d8f6ef;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+.wm-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.wm-copy code.wm-quote {
+  display: block;
+  padding: 6px 7px;
+  color: #f2fbfd;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.wm-copy-btn {
+  align-self: flex-end;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(118, 236, 210, 0.16);
+  border: 1px solid rgba(118, 236, 210, 0.4);
+  color: #c8fbef;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.wm-copy-btn:hover {
+  background: rgba(118, 236, 210, 0.28);
+  filter: none;
+}
+.wm-copy-btn.done {
+  background: #1a9c81;
+  border-color: #1a9c81;
+  color: #ffffff;
+}
+.wm-copy-btn.fail {
+  background: #a13a1a;
+  border-color: #a13a1a;
+  color: #ffffff;
+}
+.wm-roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wm-roles li {
+  color: #e4f2f5;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.wm-roles b {
+  color: #ffffff;
+  font-weight: 750;
+}
+@media (max-width: 760px) {
+  aside {
+    position: relative;
+  }
+  .work-manual {
+    margin: 0;
+    flex-shrink: 0;
+    background: rgba(118, 236, 210, 0.12);
+    border-color: rgba(118, 236, 210, 0.3);
+  }
+  .work-manual > summary {
+    padding: 5px 9px;
+    min-height: 32px;
+    align-items: center;
+    border-radius: 10px;
+  }
+  .wm-title {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .work-manual .wm-hint,
+  .work-manual[open] .wm-hint-close {
+    display: none;
+  }
+  .work-manual[open] > summary {
+    border-radius: 10px 10px 0 0;
+  }
+  .work-manual .wm-body {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    max-height: 72dvh;
+    padding: 10px 12px 12px;
+    gap: 9px;
+    font-size: 12.5px;
+    background: #12242f;
+    border-top: 1px solid rgba(118, 236, 210, 0.28);
+    border-bottom: 1px solid rgba(118, 236, 210, 0.4);
+    box-shadow: 0 18px 32px rgba(5, 14, 20, 0.45);
+  }
+  .work-manual .wm-h {
+    font-size: 13px;
+  }
+  .work-manual .wm-line,
+  .wm-roles li {
+    font-size: 12.5px;
+  }
+  .work-manual .wm-label,
+  .work-manual .wm-note {
+    font-size: 12px;
+  }
+  .work-manual code.wm-code {
+    font-size: 11.5px;
+  }
+  .wm-copy-btn {
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+}
