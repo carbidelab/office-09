@@ -379,12 +379,18 @@ function replyMatchesNum(content, num) {
 }
 
 const DONE_CHECK = {
-  뮤즈: (r, job) => r.who === '뮤즈' && replyMatchesNum(r.content, job.num),
-  피클: (r, job) => r.who === '피클' && replyMatchesNum(r.content, job.num),
+  뮤즈: (r, job) =>
+    r.who === '뮤즈' &&
+    ((job.mid && r.reply_to === job.mid) || replyMatchesNum(r.content, job.num)),
+  피클: (r, job) =>
+    r.who === '피클' &&
+    ((job.mid && r.reply_to === job.mid) || replyMatchesNum(r.content, job.num)),
   GPT: (r, job) =>
     (r.who === 'GPT' || r.who === 'Codex') &&
-    (r.pcReply === job.mid || replyMatchesNum(r.content, job.num)),
-  Gemini: (r, job) => r.who === 'Gemini' && replyMatchesNum(r.content, job.num),
+    ((job.mid && r.pcReply === job.mid) || replyMatchesNum(r.content, job.num)),
+  Gemini: (r, job) =>
+    r.who === 'Gemini' &&
+    ((job.mid && r.gemReply === job.mid) || replyMatchesNum(r.content, job.num)),
 };
 
 function findReply(rows, job, key) {
@@ -415,6 +421,8 @@ function latencyFor(m, rows) {
 /* 커넥터가 요청을 집어 갔는지(claim 시각) — Worker read 응답의 owner 요청 행에만 실린다. */
 const CLAIM_FIELD = { 피클: 'pickClaimedAt', GPT: 'pcClaimedAt', Gemini: 'gemClaimedAt' };
 const WAIT_EXPIRE_MS = 3600000;
+/* 응답 직후 5분간은 '✅ 완료 · N초 전'으로 표시하고, 5분이 지나면 '대기 중 · N분 전'으로 전환한다. */
+const DONE_FRESH_MS = 5 * 60 * 1000;
 const WORKING_LIMIT_S = 120;
 const UNCLAIMED_STALL_S = 30;
 const MUSE_STALL_S = 90;
@@ -610,7 +618,7 @@ function agoText(ms, now) {
 function headerMentionTargets(content) {
   let rest = String(content || '').replace(/^\s+/, '');
   for (;;) {
-    const tag = /^(?:#\d+\s*|\[[^\]\n]{1,24}\]\s*)/u.exec(rest);
+    const tag = /^(?:#\d+\s*|\[[^\]\n]{1,80}\]\s*)/u.exec(rest);
     if (!tag) break;
     rest = rest.slice(tag[0].length);
   }
@@ -732,6 +740,19 @@ function agentStatusSnapshot(key, rows, now) {
     };
   }
   if (lastReplyAt) {
+    const fresh = now - lastReplyAt < DONE_FRESH_MS;
+    if (fresh) {
+      return {
+        ...base,
+        kind: 'done',
+        text: '✅ 완료 · ' + agoText(lastReplyAt, now),
+        title:
+          displayName(key) +
+          ' · 응답 완료 ' +
+          agoText(lastReplyAt, now) +
+          ' · 대기 중인 요청 없음',
+      };
+    }
     return {
       ...base,
       kind: 'idle',

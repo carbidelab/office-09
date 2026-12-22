@@ -61,10 +61,11 @@ aside {
   background: linear-gradient(166deg, #192f39, #10202c);
   color: white;
   width: 260px;
-  padding: 27px 21px;
+  padding: 14px 16px 10px;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  overflow: hidden;
 }
 h2 {
   font-size: 21px;
@@ -72,29 +73,23 @@ h2 {
   letter-spacing: -0.04em;
   margin: 0;
 }
-aside h2,
 .active,
 header {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-aside h2 svg {
-  color: #76ecd2;
-  width: 29px;
-  height: 29px;
-}
 small,
 footer {
-  font-size: 12px;
+  font-size: 11px;
   color: #9cb4bd;
 }
 small {
-  margin: 38px 8px 12px;
-  letter-spacing: 0.08em;
+  margin: 12px 6px 5px;
+  letter-spacing: 0.06em;
 }
 .active {
-  padding: 12px;
+  padding: 9px 12px;
   background: #25484e;
   color: #98f4df;
   border-radius: 11px;
@@ -103,22 +98,42 @@ small {
 #team {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(160, 210, 220, 0.3) transparent;
+}
+/* 브라우저 기본 두꺼운 회색 스크롤바 대신 얇고 어두운 다크 스크롤바 */
+#team::-webkit-scrollbar,
+.wm-body::-webkit-scrollbar {
+  width: 6px;
+}
+#team::-webkit-scrollbar-track,
+.wm-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+#team::-webkit-scrollbar-thumb,
+.wm-body::-webkit-scrollbar-thumb {
+  background: rgba(160, 210, 220, 0.26);
+  border-radius: 999px;
+}
+#team::-webkit-scrollbar-thumb:hover,
+.wm-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(160, 210, 220, 0.45);
 }
 .team-card {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
-  padding: 7px 9px 7px;
+  padding: 6px 9px 6px;
   transition: background 0.25s ease, border-color 0.25s ease;
 }
 .team-top {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 7px;
+  gap: 3px 6px;
   min-width: 0;
 }
 .team-avatar {
@@ -153,7 +168,7 @@ small {
   font-variant-numeric: tabular-nums;
 }
 .team-role {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 .team-role summary {
   list-style: none;
@@ -163,7 +178,7 @@ small {
   color: #9cb4bd;
   user-select: none;
   width: fit-content;
-  padding: 1px 0;
+  padding: 0;
 }
 .team-role summary::-webkit-details-marker {
   display: none;
@@ -215,6 +230,15 @@ small {
   color: #a9c2cb;
   font-weight: 600;
 }
+/* 응답 직후 5분간 '✅ 완료' 강조 — 대기 중과 한눈에 구분 */
+.team-card.sb-done {
+  background: rgba(16, 122, 86, 0.28);
+  border-color: rgba(120, 235, 180, 0.5);
+}
+.team-card.sb-done .team-state {
+  color: #8bf2c1;
+  font-weight: 700;
+}
 @keyframes work-pulse {
   50% {
     opacity: 0.62;
@@ -222,7 +246,13 @@ small {
 }
 footer {
   margin-top: auto;
-  padding: 10px;
+  padding: 6px 8px 2px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 main {
   flex: 1;
@@ -717,6 +747,14 @@ dialog.lightbox img {
 .sb-chip.sb-idle .sb-state {
   color: #1c6d60;
 }
+.sb-chip.sb-done {
+  background: #dcf7e8;
+  border-color: #8fdcb2;
+}
+.sb-chip.sb-done .sb-state {
+  color: #0a6b3f;
+  font-weight: 700;
+}
 .sb-chip.sb-none .sb-state {
   color: #7a8c95;
   font-weight: 600;
@@ -1064,10 +1102,10 @@ details code {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: 1px;
   width: 100%;
-  margin-top: 10px;
-  padding: 10px 12px;
+  margin-top: 8px;
+  padding: 7px 11px;
   border-radius: 11px;
   background: rgba(118, 236, 210, 0.12);
   border: 1px solid rgba(118, 236, 210, 0.3);
@@ -1243,20 +1281,12 @@ dialog.brain-modal h2 {
   aside footer {
     display: none;
   }
-  aside h2 {
-    font-size: 15.5px;
-    gap: 6px;
-  }
-  aside h2 svg {
-    width: 20px;
-    height: 20px;
-  }
   .brain-btn {
     flex-direction: row;
     align-items: center;
     gap: 5px;
     width: auto;
-    margin: 0 0 0 auto;
+    margin: 0;
     min-height: 32px;
     padding: 5px 10px;
     border-radius: 10px;
@@ -2078,7 +2108,7 @@ dialog.orch-modal {
 
 /* ---------- 📘 작업 사용설명서 (사이드바 접기/펼치기, 2026-12-22) ---------- */
 .work-manual {
-  margin-top: 8px;
+  margin-top: 6px;
   border-radius: 11px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -2091,7 +2121,7 @@ dialog.orch-modal {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 1px 6px;
-  padding: 9px 11px;
+  padding: 7px 10px;
   list-style: none;
   cursor: pointer;
   user-select: none;
@@ -2141,6 +2171,7 @@ dialog.orch-modal {
   line-height: 1.5;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-color: rgba(160, 210, 220, 0.3) transparent;
 }
 .wm-sec {
   background: rgba(255, 255, 255, 0.055);
