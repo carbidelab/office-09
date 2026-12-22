@@ -54,8 +54,6 @@ const ICONS = {
   layers:
     '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   hash: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
-  'refresh-cw':
-    '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   'arrow-up': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
@@ -207,185 +205,84 @@ function removeMention(value, name) {
   return s.replace(/^[ \t]+/, '').replace(/[ \t]{2,}/g, ' ');
 }
 
-/* ---------- 업무 분담: 실시간 사용량 ---------- */
+/* ---------- 업무 분담: 담당 역할(접이식 · 기본 접힘) + 작업 상태 ---------- */
 
-const USAGE_URL = 'http://127.0.0.1:8765/usage.json';
-const USAGE_INTERVAL = 30000;
-const USAGE_ROWS = [
-  { key: '뮤즈', label: displayName('뮤즈'), field: 'muse', role: roles[names.indexOf('뮤즈')] },
+const TEAM_ROWS = [
+  { key: '뮤즈', label: displayName('뮤즈'), role: roles[names.indexOf('뮤즈')] },
   { key: '피클', label: displayName('피클'), role: roles[names.indexOf('피클')] },
-  {
-    key: 'GPT',
-    label: displayName('GPT'),
-    fields: ['codex', 'chatgpt'],
-    role: roles[names.indexOf('GPT')],
-  },
-  { key: 'Gemini', label: displayName('Gemini'), field: 'gemini', role: roles[names.indexOf('Gemini')] },
+  { key: 'GPT', label: displayName('GPT'), role: roles[names.indexOf('GPT')] },
+  { key: 'Gemini', label: displayName('Gemini'), role: roles[names.indexOf('Gemini')] },
 ];
-let usage = null;
-let usageTimer = null;
 
-function usageColor(p) {
-  return p >= 50 ? '#15936a' : p >= 20 ? '#d97706' : '#dc2626';
-}
-
-function usagePercent(entry) {
-  if (!entry || typeof entry !== 'object') return null;
-  const v = Number(entry.remaining_percent);
-  if (!Number.isFinite(v)) return null;
-  return Math.max(0, Math.min(100, Math.round(v)));
-}
-
-function usageShortTime(value, prefix) {
-  if (value == null || value === '') return '';
-  let ms = value;
-  if (typeof ms === 'number' && ms < 1e12) ms = ms * 1000;
-  const d = new Date(ms);
-  if (Number.isNaN(d.getTime())) return '';
-  const now = new Date();
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-  return prefix + ' ' + (sameDay ? '' : d.getMonth() + 1 + '/' + d.getDate() + ' ') + hh + ':' + mm;
-}
-
-function todayPickleCount() {
-  if (!state || !Array.isArray(state.rows)) return null;
-  const now = new Date();
-  let n = 0;
-  for (const r of state.rows) {
-    if (!r || r.who !== '피클' || typeof r.at !== 'number') continue;
-    const d = new Date(r.at);
-    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) n++;
-  }
-  return n;
-}
-
-function usageCard(row) {
-  const card = document.createElement('div');
-  card.className = 'usage-row';
-  card.title = row.label + ' · ' + row.role;
-  const role = document.createElement('div');
-  role.className = 'usage-role';
-  role.textContent = row.role;
-  const top = document.createElement('div');
-  top.className = 'usage-top';
-  const dot = document.createElement('i');
-  dot.className = 'usage-dot';
-  const name = document.createElement('span');
-  name.className = 'usage-name';
-  name.textContent = row.label;
-  const val = document.createElement('b');
-  val.className = 'usage-pct';
-
-  if (row.key === '피클') {
-    card.classList.add('pickle');
-    card.title = row.label + ' · ' + row.role + ' · 실시간 사용량 API 미제공, 방 안의 오늘 응답 건수 기준(추정)';
-    dot.classList.add('live');
-    val.textContent = '실시간';
-    val.style.color = '#15936a';
-    const meta = document.createElement('div');
-    meta.className = 'usage-meta';
-    const count = todayPickleCount();
-    meta.textContent = count == null ? '방 연결 시 응답 집계' : '오늘 응답 ' + count + '건(추정)';
-    top.append(dot, name, val);
-    card.append(top, role, meta);
-    return card;
-  }
-
-  let entry = null;
-  let pct = null;
-  const data = usage && typeof usage === 'object' ? usage : null;
-  if (row.fields) {
-    for (const f of row.fields) {
-      const e = data && data[f];
-      const p = usagePercent(e);
-      if (p !== null) {
-        entry = e;
-        pct = p;
-        break;
-      }
+/* 담당자 카드는 한 번만 만들고(펼침 상태 유지), 1초 티커가 상태 글자만 갱신한다. */
+function ensureTeamCards() {
+  const team = $('#team');
+  if (!team) return null;
+  if (team.childElementCount !== TEAM_ROWS.length) {
+    team.replaceChildren();
+    for (const row of TEAM_ROWS) {
+      const card = document.createElement('div');
+      card.className = 'team-card sb-none';
+      card.dataset.key = row.key;
+      const top = document.createElement('div');
+      top.className = 'team-top';
+      const em = document.createElement('em');
+      em.className = 'team-avatar c' + names.indexOf(row.key);
+      em.setAttribute('aria-hidden', 'true');
+      em.textContent = avatar(row.key);
+      const name = document.createElement('span');
+      name.className = 'team-name';
+      name.textContent = row.label;
+      const st = document.createElement('span');
+      st.className = 'team-state';
+      st.textContent = '대기 중';
+      top.append(em, name, st);
+      const det = document.createElement('details');
+      det.className = 'team-role';
+      const sum = document.createElement('summary');
+      const openHint = document.createElement('span');
+      openHint.className = 'tr-open';
+      openHint.textContent = '담당 역할 보기 ▾';
+      const closeHint = document.createElement('span');
+      closeHint.className = 'tr-close';
+      closeHint.textContent = '접기 ▴';
+      sum.append(openHint, closeHint);
+      const desc = document.createElement('p');
+      desc.className = 'team-role-text';
+      desc.textContent = row.role;
+      det.append(sum, desc);
+      det.addEventListener('toggle', () => card.classList.toggle('role-open', det.open));
+      card.append(top, det);
+      team.append(card);
     }
-  } else if (data) {
-    entry = data[row.field];
-    pct = usagePercent(entry);
   }
+  return team;
+}
 
-  const color = pct === null ? '#4b6470' : usageColor(pct);
-  dot.style.background = color;
-  if (pct === null) {
-    val.textContent = '미입력';
-    val.classList.add('empty');
-  } else {
-    val.textContent = pct + '%';
-    val.style.color = color;
+function paintTeamStatus() {
+  if (document.hidden) return;
+  const team = $('#team');
+  if (!team || !team.childElementCount) return;
+  const hasState = !!(state && Array.isArray(state.rows));
+  const rows = hasState ? state.rows : [];
+  const now = Date.now();
+  for (const card of team.children) {
+    const key = card.dataset.key;
+    const s = hasState ? agentStatusSnapshot(key, rows, now) : null;
+    const kind = s ? s.kind : 'none';
+    const cls = 'team-card sb-' + kind + (card.classList.contains('role-open') ? ' role-open' : '');
+    if (card.className !== cls) card.className = cls;
+    card.title = s ? s.title : displayName(key) + ' · 아직 연결된 방이 없습니다';
+    const st = card.querySelector('.team-state');
+    const text = s ? s.text : '대기 중';
+    if (st && st.textContent !== text) st.textContent = text;
   }
-  top.append(dot, name, val);
-
-  const track = document.createElement('div');
-  track.className = 'usage-track';
-  const bar = document.createElement('div');
-  bar.className = 'usage-bar';
-  bar.style.width = (pct === null ? 0 : pct) + '%';
-  if (pct !== null) bar.style.background = color;
-  track.append(bar);
-
-  const meta = document.createElement('div');
-  meta.className = 'usage-meta';
-  const parts = [];
-  const upd = usageShortTime(entry && entry.updated_at, '갱신') || (data ? usageShortTime(data.updated_at, '갱신') : '');
-  if (upd) parts.push(upd);
-  const reset = usageShortTime(entry && entry.reset_at, '초기화');
-  if (reset) parts.push(reset);
-  if (!parts.length) parts.push(pct === null ? '데이터 없음' : '');
-  meta.textContent = parts.filter(Boolean).join(' · ');
-
-  card.append(top, role, track, meta);
-  return card;
 }
 
 function renderTeam() {
-  const team = $('#team');
-  if (!team) return;
-  const frag = document.createDocumentFragment();
-  for (const row of USAGE_ROWS) frag.append(usageCard(row));
-  team.replaceChildren(frag);
-}
-
-async function fetchUsage() {
-  let ctrl = null;
-  let timer = null;
-  try {
-    if (typeof AbortController !== 'undefined') {
-      ctrl = new AbortController();
-      timer = setTimeout(() => ctrl.abort(), 4000);
-    }
-    const res = await fetch(USAGE_URL, {
-      cache: 'no-store',
-      signal: ctrl ? ctrl.signal : undefined,
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data && typeof data === 'object' ? data : null;
-  } catch {
-    return null;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-async function refreshUsage() {
-  const data = await fetchUsage().catch(() => null);
-  if (data) {
-    usage = data;
-    renderTeam();
-  }
-}
-
-function startUsagePolling() {
-  refreshUsage();
-  clearInterval(usageTimer);
-  usageTimer = setInterval(refreshUsage, USAGE_INTERVAL);
+  ensureTeamCards();
+  paintTeamStatus();
+  ensureWorkTicker();
 }
 
 const feed = $('#feed');
@@ -525,6 +422,13 @@ const MUSE_STALL_S = 90;
 function fmtMinSec(totalSec) {
   const s = Math.max(0, Math.floor(totalSec));
   return Math.floor(s / 60) + '분 ' + (s % 60) + '초';
+}
+
+/* 작업 경과 실시간 표시용 시계 — 00:14 (분:초) */
+function clockText(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const m = Math.floor(s / 60);
+  return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 }
 
 /* 요청 하나에 대한 AI별 상태: 완료 / 진행 중 / 대기 / 지연·미수신 / 만료(null). */
@@ -787,12 +691,14 @@ function agentStatusSnapshot(key, rows, now) {
     if (!st) continue;
     if (age < WAIT_EXPIRE_MS) reqCount++;
     pendingCount++;
+    /* 경과 기준: 뮤즈는 요청 도착 시각, 나머지는 커넥터가 집어 간 시각(없으면 요청 시각) */
+    const since = key === '뮤즈' || !(claimedAt > 0) ? m.at : claimedAt;
     if (
       !pending ||
       statusRank(st.kind) > statusRank(pending.kind) ||
       (st.kind === pending.kind && m.at < pending.at)
     ) {
-      pending = { ...st, at: m.at, claimedAt };
+      pending = { ...st, at: m.at, claimedAt, since };
     }
   }
   const base = {
@@ -802,18 +708,24 @@ function agentStatusSnapshot(key, rows, now) {
     pendingCount,
     lastReplyAt,
     lastClaimAt,
+    pendingAt: pending ? pending.since : 0,
   };
   if (pending) {
+    const secs = Math.max(0, Math.floor((now - pending.since) / 1000));
+    const label =
+      pending.kind === 'stalled'
+        ? '⚠️ 지연 · ' + clockText(secs)
+        : '⏳ 작업 중 · ' + clockText(secs);
     return {
       ...base,
-      kind: pending.kind,
-      text:
-        pending.text +
-        (pendingCount > 1 ? ' · ' + pendingCount + '건' : ''),
+      kind: pending.kind === 'stalled' ? 'stalled' : 'working',
+      text: label + (pendingCount > 1 ? ' · ' + pendingCount + '건' : ''),
       title:
         displayName(key) +
         ' · ' +
         pending.title +
+        ' · 작업 경과 ' +
+        clockText(secs) +
         ' · 대기 중인 요청 ' +
         pendingCount +
         '건',
@@ -823,7 +735,7 @@ function agentStatusSnapshot(key, rows, now) {
     return {
       ...base,
       kind: 'idle',
-      text: '대기 없음 · 응답 ' + agoText(lastReplyAt, now),
+      text: '대기 중 · ' + agoText(lastReplyAt, now),
       title: displayName(key) + ' · 최근 응답 ' + agoText(lastReplyAt, now) + ' · 대기 중인 요청 없음',
     };
   }
@@ -831,14 +743,14 @@ function agentStatusSnapshot(key, rows, now) {
     return {
       ...base,
       kind: 'idle',
-      text: '대기 없음 · 수신 ' + agoText(lastClaimAt, now),
+      text: '대기 중 · 수신 ' + agoText(lastClaimAt, now),
       title: displayName(key) + ' · 최근 요청 수신 ' + agoText(lastClaimAt, now) + ' · 대기 중인 요청 없음',
     };
   }
   return {
     ...base,
     kind: 'none',
-    text: reqCount ? '대기 없음' : '최근 요청 없음',
+    text: '대기 중',
     title: displayName(key) + ' · 최근 1시간 요청 없음',
   };
 }
@@ -858,13 +770,18 @@ function connectorLastActivity(rows) {
   return last;
 }
 
-function stopStatusTimer() {
-  if (sbTimer) clearInterval(sbTimer);
-  sbTimer = null;
+/* 1초 틱은 이 단일 인터벌 하나만 쓴다 — 상태판(응답 상태)과 담당자 카드의 작업 경과를 함께 갱신.
+   ensureWorkTicker() 는 sbTimer 가 없을 때만 만들므로 재렌더가 반복돼도 중복 생성되지 않는다. */
+function tickWork() {
+  paintStatusBoard();
+  paintTeamStatus();
+}
+
+function ensureWorkTicker() {
+  if (!sbTimer) sbTimer = setInterval(tickWork, 1000);
 }
 
 function resetStatusBoard() {
-  stopStatusTimer();
   const board = $('#statusboard');
   if (board) board.hidden = true;
   const box = $('#sbAgents');
@@ -912,12 +829,20 @@ function paintStatusBoard() {
   let totalReq = 0;
   let totalPending = 0;
   let working = 0;
+  let workingSince = 0;
+  let workingAgents = 0;
+  let stalled = false;
   for (const chip of box.children) {
     const key = chip.dataset.key;
     const s = agentStatusSnapshot(key, rows, now);
     totalReq += s.reqCount;
     totalPending += s.pendingCount;
-    if (s.kind === 'working') working++;
+    if (s.kind === 'working' || s.kind === 'stalled') working++;
+    if (s.pendingCount > 0) {
+      workingAgents++;
+      if (s.kind === 'stalled') stalled = true;
+      if (s.pendingAt && (!workingSince || s.pendingAt < workingSince)) workingSince = s.pendingAt;
+    }
     const cls = 'sb-chip sb-' + s.kind;
     if (chip.className !== cls) chip.className = cls;
     chip.title = s.title || s.label;
@@ -930,14 +855,27 @@ function paintStatusBoard() {
     const full = totalReq
       ? '최근 1시간 요청 ' + totalReq + ' · 응답 ' + (totalReq - totalPending) + ' · 대기 ' + totalPending
       : '최근 1시간 요청 없음';
-    sum.textContent = totalReq
-      ? compact
-        ? '요청 ' + totalReq + ' · 응답 ' + (totalReq - totalPending) + ' · 대기 ' + totalPending
-        : full
-      : compact
-        ? '요청 없음'
-        : full;
-    sum.title = full;
+    if (totalPending > 0 && workingSince) {
+      /* 명령 후 응답 대기 중 — 1초마다 경과 시간이 올라간다. 접힌 상태(모바일)에서도 보이게 요약에 표시. */
+      const secs = Math.max(0, Math.floor((now - workingSince) / 1000));
+      const workText =
+        (stalled ? '⚠️ 지연 · ' : '⏳ 작업 중 · ') +
+        clockText(secs) +
+        (workingAgents > 1 ? ' · ' + workingAgents + '명' : '');
+      sum.textContent = compact ? workText : full + ' · ' + workText;
+      sum.classList.add('working');
+      sum.title = full + ' · ' + workText;
+    } else {
+      sum.textContent = totalReq
+        ? compact
+          ? '요청 ' + totalReq + ' · 응답 ' + (totalReq - totalPending) + ' · 대기 ' + totalPending
+          : full
+        : compact
+          ? '요청 없음'
+          : full;
+      sum.classList.remove('working');
+      sum.title = full;
+    }
   }
   const conn = $('#sbConnector');
   if (conn) {
@@ -1032,7 +970,7 @@ function renderStatusBoard() {
   applyStatusCollapsed(getStatusCollapsed());
   board.hidden = false;
   paintStatusBoard();
-  if (!sbTimer) sbTimer = setInterval(paintStatusBoard, 1000);
+  ensureWorkTicker();
 }
 
 /* 모바일(좁은 화면 또는 터치 기기): Enter=줄바꿈, 전송은 전송 버튼으로만 */
@@ -3691,7 +3629,7 @@ function mount() {
   $('#send').disabled = true;
   renderTeam();
   updateBrainBadge();
-  startUsagePolling();
+  ensureWorkTicker();
 
   wireWorkManual();
   const brainBtn = $('#brainBtn');
@@ -3939,18 +3877,6 @@ function mount() {
     menuIndex = 0;
     openMenu('');
     keepFocus();
-  };
-
-  $('#refresh').onclick = async () => {
-    const btn = $('#refresh');
-    btn.classList.add('spin');
-    if (!state) {
-      location.reload();
-      return;
-    }
-    const res = await action('read');
-    btn.classList.remove('spin');
-    if (res.ok) schedulePoll(150);
   };
 
   $('#guideclose').onclick = () => {
