@@ -1068,6 +1068,8 @@ function updateComposer() {
     if (mbF) mbF.disabled = true;
     const obF = $('#orchBtn');
     if (obF) obF.disabled = true;
+    const lpbF = $('#loopBtn');
+    if (lpbF) lpbF.disabled = true;
     for (const b of $('#choices').children) b.disabled = true;
     return;
   }
@@ -1169,6 +1171,7 @@ function choices() {
   });
   $('#invite').hidden = !state.owner;
   $('#mentionBtn').hidden = !state.owner;
+  showLoopBox(!!state.owner);
   const ob = $('#orchBtn');
   if (ob) ob.hidden = !state.owner;
   const ct = $('#choicesToggle');
@@ -1616,6 +1619,8 @@ function applyFallbackUi() {
     if (mb) mb.disabled = true;
     const ob = $('#orchBtn');
     if (ob) ob.disabled = true;
+    const lpb = $('#loopBtn');
+    if (lpb) lpb.disabled = true;
     for (const b of $('#choices').children) b.disabled = true;
     for (const b of document.querySelectorAll('#feed .pin-btn:not(.pinned)')) b.disabled = true;
     const hint = $('#hint');
@@ -1629,6 +1634,8 @@ function applyFallbackUi() {
     if (mb) mb.disabled = false;
     const ob = $('#orchBtn');
     if (ob) ob.disabled = false;
+    const lpb = $('#loopBtn');
+    if (lpb) lpb.disabled = false;
     for (const b of document.querySelectorAll('#feed .pin-btn:not(.pinned)')) b.disabled = false;
     if ($('#approvalModal') && $('#approvalModal').open) renderApprovals();
     updateComposer();
@@ -1676,9 +1683,11 @@ function applyState(data) {
     if (state.owner) {
       agentPanel();
       pcStatus();
+      showLoopBox(true);
     } else {
       $('#invite').hidden = true;
       $('#mentionBtn').hidden = true;
+      showLoopBox(false);
       const ab = $('#attachBtn');
       if (ab) ab.hidden = true;
     }
@@ -1847,6 +1856,7 @@ function disconnect() {
   if (apprBtnOff) apprBtnOff.hidden = true;
   const orchBtnOff = $('#orchBtn');
   if (orchBtnOff) orchBtnOff.hidden = true;
+  showLoopBox(false);
   renderTeam();
   closeMenu();
 }
@@ -1903,6 +1913,7 @@ async function createRoom() {
   if (abC) abC.hidden = true;
   const obC = $('#orchBtn');
   if (obC) obC.hidden = true;
+  showLoopBox(false);
   $('#choices').replaceChildren();
   closeMenu();
   feed.replaceChildren();
@@ -1953,6 +1964,7 @@ async function recoverExpired(source, deadPair) {
   if (abR) abR.hidden = true;
   const obR = $('#orchBtn');
   if (obR) obR.hidden = true;
+  showLoopBox(false);
   $('#choices').replaceChildren();
   closeMenu();
   renderTeam();
@@ -2030,10 +2042,10 @@ async function poll() {
 }
 
 async function submit() {
-  if (!state || busy) return;
+  if (!state || busy) return false;
   if (fallbackMode) {
     notice('연결 장애 ┃ 과거 데이터 열람 중에는 전송할 수 없습니다. 터널 복구 후 다시 시도해 주세요.', 3500);
-    return;
+    return false;
   }
   if (menuOpen) closeMenu();
   const hadOrch = /(^|\s)@총괄(?=\s|$)/u.test(input.value);
@@ -2043,7 +2055,7 @@ async function submit() {
   );
   if (!content.trim()) {
     updateComposer();
-    return;
+    return false;
   }
   const who = state.owner ? '대표' : state.agent ? state.agent : selected || '뮤즈';
   const payload = { mid: token(), who, content };
@@ -2068,15 +2080,16 @@ async function submit() {
     render();
     keepFocus(true);
     schedulePoll(120);
-  } else {
-    if (res.expired) {
-      const dead = id + '.' + key;
-      await recoverExpired(explicitHash ? 'hash' : 'saved', dead);
-    } else {
-      updateComposer();
-      keepFocus();
-    }
+    return true;
   }
+  if (res.expired) {
+    const dead = id + '.' + key;
+    await recoverExpired(explicitHash ? 'hash' : 'saved', dead);
+  } else {
+    updateComposer();
+    keepFocus();
+  }
+  return false;
 }
 
 /* ---------- 이미지 첨부 (owner) ---------- */
@@ -2443,6 +2456,127 @@ function wireWorkManual() {
       .then(() => restore('done', '복사됨 ✓'))
       .catch(() => restore('fail', '복사 실패'));
   });
+}
+
+/* ---------- ⚡ 정기 고도화 루프 (사이드바 원클릭 전송, 2026-12-23) ---------- */
+const LOOP_PROMPT = `@피클 [정기 고도화 루프]
+전원(GPT·제미나이·뮤즈·가족 피클 2명) 1:1 분리 발제로 아래 2개만 심도 있게 토론해.
+
+1) 업무방 고도화·최적화·속도 향상 (이미 적용된 건 재제안 금지, 실측 로그 근거로 병목 TOP 3만)
+2) 당근카페 1·2호점 수익 향상 (인정 멤버 50명·Lv.3·28일 5만 원 방어선 기준, 어뷰징 금지선 준수·현실 가능한 안만)
+
+규칙:
+- 추정은 '추정', 확인 안 된 건 '미확인'으로 구분
+- 명곰쿤이 종합안 만들고 GPT가 최종 검수([통과]/[조건부 통과]/[보류])
+- GPT [통과] 항목 중 되돌리기 쉬운·코드 안전·리스크 낮은 실용안만 명곰쿤이 즉시 실행하고 테스트 후 보고
+- 삭제·결제·계정 변경·외부 발송은 실행하지 말고 승인만 요청`;
+const LOOP_COOLDOWN_MS = 3000;
+let loopGuardUntil = 0;
+let loopBusy = false;
+
+function paintLoopBtn(mode) {
+  const btn = $('#loopBtn');
+  if (!btn) return;
+  const ico = btn.querySelector('.loop-ico');
+  const txt = btn.querySelector('.loop-txt');
+  btn.classList.toggle('busy', mode === 'busy');
+  btn.classList.toggle('done', mode === 'done' || mode === 'cool');
+  btn.classList.toggle('cool', mode === 'cool');
+  if (!ico || !txt) return;
+  if (mode === 'busy') {
+    ico.textContent = '⏳';
+    txt.textContent = '전송 중…';
+  } else if (mode === 'done' || mode === 'cool') {
+    ico.textContent = '✅';
+    txt.textContent = '전송됨';
+  } else {
+    ico.textContent = '⚡';
+    const full = document.createElement('span');
+    full.className = 'loop-full';
+    full.textContent = '정기 ';
+    txt.replaceChildren(full, document.createTextNode('고도화 루프'));
+  }
+}
+
+async function runLoop() {
+  if (!state || !state.owner || loopBusy) return;
+  const btn = $('#loopBtn');
+  if (!btn) return;
+  if (fallbackMode) {
+    notice('연결 장애 ┃ 과거 데이터 열람 중에는 전송할 수 없습니다. 터널 복구 후 다시 시도해 주세요.', 3000);
+    return;
+  }
+  const now = Date.now();
+  if (now < loopGuardUntil) {
+    notice(
+      '정기 고도화 루프는 방금 전송했습니다. ' +
+        Math.ceil((loopGuardUntil - now) / 1000) +
+        '초 후 다시 누를 수 있습니다.',
+      1800
+    );
+    return;
+  }
+  if (busy) {
+    notice('전송 중입니다. 잠시 후 다시 시도해 주세요.', 1800);
+    return;
+  }
+  /* 3초 중복 클릭 쿨다운 가드: 첫 클릭 시각 기준으로 잠그고, 실패하면 즉시 해제한다. */
+  loopGuardUntil = now + LOOP_COOLDOWN_MS;
+  loopBusy = true;
+  clearTimeout(btn._loopTimer);
+  paintLoopBtn('busy');
+  if (menuOpen) closeMenu();
+  input.value = LOOP_PROMPT;
+  selected = '';
+  autoGrow();
+  updateComposer();
+  updateMenuFromInput();
+  const ok = await submit();
+  loopBusy = false;
+  if (ok) {
+    paintLoopBtn('done');
+    notice('⚡ 정기 고도화 루프 지시문을 전송했습니다.', 2500);
+    const restore = () => {
+      const left = loopGuardUntil - Date.now();
+      if (left > 0) {
+        paintLoopBtn('cool');
+        btn._loopTimer = setTimeout(restore, left);
+      } else if (!loopBusy) {
+        paintLoopBtn('idle');
+      }
+    };
+    btn._loopTimer = setTimeout(restore, 1200);
+  } else {
+    loopGuardUntil = 0;
+    paintLoopBtn('idle');
+  }
+}
+
+function wireLoop() {
+  const btn = $('#loopBtn');
+  const cp = $('#loopCopy');
+  if (btn) btn.onclick = () => runLoop();
+  if (cp)
+    cp.onclick = () => {
+      if (!state || !state.owner) return;
+      copyManual(LOOP_PROMPT)
+        .then(() => {
+          cp.textContent = '✓';
+          cp.classList.add('done');
+          notice('⚡ 정기 고도화 루프 지시문을 복사했습니다.', 2000);
+          clearTimeout(cp._loopTimer);
+          cp._loopTimer = setTimeout(() => {
+            cp.textContent = '📋';
+            cp.classList.remove('done');
+          }, 1500);
+        })
+        .catch(() => notice('복사에 실패했습니다. 직접 드래그해 복사하세요.', 2000));
+    };
+}
+
+function showLoopBox(on) {
+  const box = $('#loopBox');
+  if (box) box.hidden = !on;
 }
 
 function roomUrl(k) {
@@ -3667,6 +3801,7 @@ function mount() {
   ensureWorkTicker();
 
   wireWorkManual();
+  wireLoop();
   const brainBtn = $('#brainBtn');
   if (brainBtn) brainBtn.onclick = () => openBrain();
   const brainModal = $('#brainModal');

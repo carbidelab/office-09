@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#192f39" />
     <link rel="icon" href="data:," />
     <title>협동업무실 · 업무 대화방</title>
-    <link rel="stylesheet" href="./src/styles.css?v=20261223e" />
+    <link rel="stylesheet" href="./src/styles.css?v=20261223f" />
   </head>
   <body>
     <div id="app">
@@ -65,6 +65,29 @@
           </details>
           <small>업무 분담</small>
           <div id="team"></div>
+          <div id="loopBox" class="loop-box" hidden>
+            <div class="loop-row">
+              <button
+                id="loopBtn"
+                type="button"
+                class="loop-btn"
+                title="정기 고도화 루프 지시문을 방에 바로 전송합니다 (3초 중복 방지)"
+              >
+                <span class="loop-ico" aria-hidden="true">⚡</span>
+                <span class="loop-txt"><span class="loop-full">정기 </span>고도화 루프</span>
+              </button>
+              <button
+                id="loopCopy"
+                type="button"
+                class="loop-copy"
+                aria-label="정기 고도화 루프 지시문 복사"
+                title="정기 고도화 루프 지시문 복사"
+              >
+                📋
+              </button>
+            </div>
+            <p class="loop-note">누르면 방에 바로 전송 · 3초 중복 방지</p>
+          </div>
           <footer>시범 운영 · 텍스트 전용 · 최근 100건 보관</footer>
         </aside>
         <main>
@@ -311,6 +334,6 @@
         <img id="lightboxImg" alt="첨부 이미지" />
       </dialog>
     </div>
-    <script type="module" src="./src/office.js?v=20261223e"></script>
+    <script type="module" src="./src/office.js?v=20261223f"></script>
   </body>
 </html>
