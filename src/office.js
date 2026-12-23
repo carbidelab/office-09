@@ -994,17 +994,27 @@ function renderStatusBoard() {
   ensureWorkTicker();
 }
 
-/* 모바일(터치 기기 또는 협폭 화면): Enter=줄바꿈 유지, 전송은 전송 버튼으로만. PC만 Enter 전송 */
+/* 화면 레이아웃용 협폭·터치 기준(상태판 접기 등 UI에 사용) */
 const MOBILE_MEDIA =
   typeof window.matchMedia === 'function'
     ? window.matchMedia('(max-width: 760px), (pointer: coarse)')
     : { matches: false };
 const MAX_INPUT_LINES = 6;
+/* 입력창 Enter 규칙: 실제 모바일 기기(모바일 UA 또는 터치 전용 포인터)만 모바일로 판정.
+   PC(Windows/macOS)는 창 폭이 650px처럼 좁아져도, 터치 노트북이어도 Enter=전송·Shift+Enter=줄바꿈 유지 */
+const isMobileUA = () =>
+  !!(navigator.userAgentData && navigator.userAgentData.mobile) ||
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 const mobileComposer = () =>
-  !!MOBILE_MEDIA.matches ||
+  isMobileUA() ||
   (typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches) ||
-  window.innerWidth <= 820;
+    window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+/* 한글 IME 조합 키 판별:
+   - e.key === 'Process' 또는 실제 Enter가 아닌 keyCode 229: 일반 조합 키 → 무시
+   - e.key === 'Enter' + e.isComposing: 조합 확정용 Enter → 전송하지 않고 1회 확정만(줄바꿈 차단)
+   - Windows Chrome/Whale에서 조합 직후 Enter(e.key === 'Enter', isComposing false, keyCode 229)는 실제 Enter로 처리 */
+const isImeProcessKey = e =>
+  e.key === 'Process' || (e.keyCode === 229 && e.key !== 'Enter');
 
 function syncEnterKeyHint() {
   input.setAttribute('enterkeyhint', mobileComposer() ? 'enter' : 'send');
@@ -3762,10 +3772,16 @@ function mount() {
     const orchInput = $('#orchInput');
     if (orchInput)
       orchInput.addEventListener('keydown', e => {
-        if (e.isComposing || e.keyCode === 229 || e.key === 'Process') return;
-        if (e.key === 'Enter' && !e.shiftKey && !mobileComposer()) {
-          e.preventDefault();
-          sendOrch();
+        if (isImeProcessKey(e)) return;
+        if (e.key === 'Enter') {
+          if (e.isComposing) {
+            if (!mobileComposer() && !e.shiftKey) e.preventDefault();
+            return;
+          }
+          if (!e.shiftKey && !mobileComposer()) {
+            e.preventDefault();
+            sendOrch();
+          }
         }
       });
   }
@@ -3854,8 +3870,9 @@ function mount() {
     updateMenuFromInput();
   });
   input.addEventListener('keydown', e => {
-    /* 한글 IME 조합 중 Enter 는 조합 확정용 — 절대 전송하지 않는다 */
-    if (e.isComposing || e.keyCode === 229 || e.key === 'Process') return;
+    /* 한글 IME 일반 조합 키(Process · 실제 Enter가 아닌 keyCode 229)는 무시.
+       조합 직후 실제 Enter(e.key === 'Enter', isComposing false)는 keyCode 229여도 아래에서 처리한다 */
+    if (isImeProcessKey(e)) return;
     const mobile = mobileComposer();
     if (menuOpen) {
       if (e.key === 'ArrowDown') {
@@ -3875,6 +3892,11 @@ function mount() {
       }
       /* 모바일에서는 Enter가 줄바꿈이어야 하므로 멘션 확정은 Tab(또는 항목 탭)으로만 */
       if ((e.key === 'Tab' || (e.key === 'Enter' && !mobile)) && menuChoices.length) {
+        if (e.key === 'Enter' && e.isComposing) {
+          /* 한글 조합 확정용 Enter로 멘션을 확정하지 않고, 줄바꿈도 막는다 */
+          if (!e.shiftKey) e.preventDefault();
+          return;
+        }
         e.preventDefault();
         const pick =
           menuChoices[Math.max(0, Math.min(menuIndex, menuChoices.length - 1))];
@@ -3882,8 +3904,13 @@ function mount() {
         return;
       }
     }
-    /* PC: Enter = 전송 / Shift+Enter = 줄바꿈(기본 동작 유지). 모바일 터치·협폭: Enter = 줄바꿈 유지, 전송은 버튼으로만 */
+    /* PC: Enter = 전송 / Shift+Enter = 줄바꿈(기본 동작 유지). 실제 모바일 기기만 Enter = 줄바꿈 유지 */
     if (e.key === 'Enter') {
+      if (e.isComposing) {
+        /* 한글 조합 확정용 Enter — 절대 전송하지 않는다. PC에서는 줄바꿈으로 새지 않게 차단 */
+        if (!mobile && !e.shiftKey) e.preventDefault();
+        return;
+      }
       if (mobile) return;
       if (e.shiftKey) return;
       e.preventDefault();
