@@ -1,17 +1,17 @@
 {
  "schema": 1,
  "name": "naver_draft_bridge",
- "deploy_seq": 1,
- "code_version": "3.2.0",
- "published_at": "2026-12-30T17:01:48+09:00",
+ "deploy_seq": 2,
+ "code_version": "3.2.1",
+ "published_at": "2026-12-30T23:13:30+09:00",
  "min_from_version": "3.2.0",
  "file": {
-  "path": "releases/3.2.0/naver_draft_worker.py",
-  "sha256": "3ad3b9271ac0d440449cd615064aea98aea22b5838f73f38248c234c0a26c60a",
-  "size": 179671
+  "path": "releases/3.2.1/naver_draft_worker.py",
+  "sha256": "18091d163815ac43981edf4cc317bb7ecb480164bad7061c893482e51182dc6c",
+  "size": 183756
  },
  "selftest": true,
- "notes": "v3.2 무인 자동 갱신(manifest pull·guardian·beacon·rollback) + --probe-publish-panel Phase 0 (24차 P0 A안·P1 D안)",
+ "notes": "v3.2.1 probe 후보 중복 제거(frame==main frame root 1회·후보 동일성 키·OPEN_FAIL 진단 요약·selftest 갱신) — 26차",
  "sig": "",
  "sig_policy": "warn"
 }
