@@ -1,17 +1,17 @@
 {
  "schema": 1,
  "name": "naver_draft_bridge",
- "deploy_seq": 3,
- "code_version": "3.2.2",
- "published_at": "2026-12-30T23:26:38+09:00",
+ "deploy_seq": 4,
+ "code_version": "3.3.0",
+ "published_at": "2026-12-30T23:39:22+09:00",
  "min_from_version": "3.2.0",
  "file": {
-  "path": "releases/3.2.2/naver_draft_worker.py",
-  "sha256": "b734d6a039bec5dff8bb627c95caf8f58686d3394f0229222604c875513587c9",
-  "size": 184080
+  "path": "releases/3.3.0/naver_draft_worker.py",
+  "sha256": "0cdeaf8698a8a1a8647b34d69991d545c2cd7318b3629d3227c0ba877211c4bc",
+  "size": 210030
  },
  "selftest": true,
- "notes": "v3.2.2 --selftest cp949(Windows) 안전: stdout/stderr UTF-8 reconfigure + ASCII 메시지(em dash 제거) — v3.2.1 프로브 중복제거 포함",
+ "notes": "v3.3.0 category/tags auto-fill in publish panel (draft-only, publish_clicks=0, reopen readback)",
  "sig": "",
  "sig_policy": "warn"
 }
