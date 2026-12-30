@@ -1,17 +1,17 @@
 {
  "schema": 1,
  "name": "naver_draft_bridge",
- "deploy_seq": 2,
- "code_version": "3.2.1",
- "published_at": "2026-12-30T23:13:30+09:00",
+ "deploy_seq": 3,
+ "code_version": "3.2.2",
+ "published_at": "2026-12-30T23:26:38+09:00",
  "min_from_version": "3.2.0",
  "file": {
-  "path": "releases/3.2.1/naver_draft_worker.py",
-  "sha256": "18091d163815ac43981edf4cc317bb7ecb480164bad7061c893482e51182dc6c",
-  "size": 183756
+  "path": "releases/3.2.2/naver_draft_worker.py",
+  "sha256": "b734d6a039bec5dff8bb627c95caf8f58686d3394f0229222604c875513587c9",
+  "size": 184080
  },
  "selftest": true,
- "notes": "v3.2.1 probe 후보 중복 제거(frame==main frame root 1회·후보 동일성 키·OPEN_FAIL 진단 요약·selftest 갱신) — 26차",
+ "notes": "v3.2.2 --selftest cp949(Windows) 안전: stdout/stderr UTF-8 reconfigure + ASCII 메시지(em dash 제거) — v3.2.1 프로브 중복제거 포함",
  "sig": "",
  "sig_policy": "warn"
 }
