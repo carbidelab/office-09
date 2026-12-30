@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "name": "naver_draft_bridge",
+ "deploy_seq": 1,
+ "code_version": "3.2.0",
+ "published_at": "2026-12-30T17:01:48+09:00",
+ "min_from_version": "3.2.0",
+ "file": {
+  "path": "releases/3.2.0/naver_draft_worker.py",
+  "sha256": "3ad3b9271ac0d440449cd615064aea98aea22b5838f73f38248c234c0a26c60a",
+  "size": 179671
+ },
+ "selftest": true,
+ "notes": "v3.2 무인 자동 갱신(manifest pull·guardian·beacon·rollback) + --probe-publish-panel Phase 0 (24차 P0 A안·P1 D안)",
+ "sig": "",
+ "sig_policy": "warn"
+}
