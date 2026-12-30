@@ -179,7 +179,8 @@ def main(argv=None):
 
     # 5) gh-pages 미러(폴백 URL https://carbidelab.github.io/office-09/updates/naver/… 용)
     try:
-        _git(repo, "fetch", "--depth", "1", "origin", "gh-pages:refs/remotes/origin/gh-pages")
+        # 로컬 origin/gh-pages 추적 ref 가 갈라졌어도(수동 미러·force-push 후) 최신 원격을 받아온다.
+        _git(repo, "fetch", "--depth", "1", "--force", "origin", "gh-pages:refs/remotes/origin/gh-pages")
         tmp = Path(tempfile.mkdtemp(prefix="office09_ghpages_"))
         _git(repo, "worktree", "add", "--detach", str(tmp), "origin/gh-pages")
         try:

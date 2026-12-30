@@ -1,17 +1,17 @@
 {
  "schema": 1,
  "name": "naver_draft_bridge",
- "deploy_seq": 4,
- "code_version": "3.3.0",
- "published_at": "2026-12-30T23:39:22+09:00",
+ "deploy_seq": 5,
+ "code_version": "3.3.1",
+ "published_at": "2026-12-30T23:51:57+09:00",
  "min_from_version": "3.2.0",
  "file": {
-  "path": "releases/3.3.0/naver_draft_worker.py",
-  "sha256": "0cdeaf8698a8a1a8647b34d69991d545c2cd7318b3629d3227c0ba877211c4bc",
-  "size": 210030
+  "path": "releases/3.3.1/naver_draft_worker.py",
+  "sha256": "0dbe70bb1273d1edc4191bacf22c327c3a97d211d3bd6a529e60dd8c61aadfe9",
+  "size": 213581
  },
  "selftest": true,
- "notes": "v3.3.0 category/tags auto-fill in publish panel (draft-only, publish_clicks=0, reopen readback)",
+ "notes": "v3.3.1 tag chip readback fix (full-doc lines), inp.press Enter, exact-title draft readback",
  "sig": "",
  "sig_policy": "warn"
 }
